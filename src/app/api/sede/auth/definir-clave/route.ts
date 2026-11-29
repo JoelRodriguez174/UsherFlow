@@ -18,8 +18,8 @@ export async function POST(req: Request) {
   }
 
   const supabase = await crearSupabaseServidor();
-  // Exige que la sesión actual ya haya pasado el 2FA y siga en la lista blanca.
-  const { error: errCheck } = await supabase.rpc('obtener_eventos_pastor');
+  // Exige que la sesión actual haya pasado el 2FA y siga en la lista blanca (sin exigir clave_definida_en aún).
+  const { error: errCheck } = await supabase.rpc('sesion_2fa_valida');
   if (errCheck) {
     return NextResponse.json(
       { ok: false, error: 'NO_AUTORIZADO', mensaje: 'Tu sesión no está verificada. Volvé a ingresar.' },
@@ -35,7 +35,13 @@ export async function POST(req: Request) {
     );
   }
 
-  await supabase.rpc('marcar_clave_pastor_definida');
+  const { error: errMarca } = await supabase.rpc('marcar_clave_pastor_definida');
+  if (errMarca) {
+    return NextResponse.json(
+      { ok: false, error: 'ERROR_SERVIDOR', mensaje: 'No pudimos activar tu cuenta. Probá guardar la contraseña de nuevo.' },
+      { status: 500 },
+    );
+  }
 
   return NextResponse.json({ ok: true });
 }

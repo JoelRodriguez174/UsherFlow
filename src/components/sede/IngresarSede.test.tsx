@@ -88,4 +88,38 @@ describe('IngresarSede', () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sede'));
   });
+
+  it('limpia espacios y guiones al pegar un código OTP y auto-envía', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockReturnValueOnce(respJson({ ok: true, paso: 'codigo_activacion' }))
+      .mockReturnValueOnce(respJson({ ok: true, requiereContrasena: true }));
+
+    render(<IngresarSede />);
+    await user.type(screen.getByLabelText('Email'), 'pastor@iglesia.org');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    const inputCod = await screen.findByLabelText('Código de 6 dígitos');
+    await user.click(inputCod);
+    await user.paste(' 482-910 ');
+
+    expect(await screen.findByLabelText('Nueva contraseña')).toBeTruthy();
+    const segundaLlamada = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    expect(segundaLlamada.codigo).toBe('482910');
+  });
+
+  it('muestra error y no avanza al paso de código si recuperar devuelve 429', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockReturnValueOnce(respJson({ ok: true, paso: 'contrasena' }))
+      .mockReturnValueOnce(respJson({ ok: false, error: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Esperá unos minutos.' }, 429));
+
+    render(<IngresarSede />);
+    await user.type(screen.getByLabelText('Email'), 'pastor@iglesia.org');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await user.click(await screen.findByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Demasiados intentos');
+    expect(screen.queryByLabelText('Código de 6 dígitos')).toBeNull();
+  });
 });

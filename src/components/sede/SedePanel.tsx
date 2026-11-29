@@ -281,6 +281,8 @@ export function SedePanel({
         });
       }
       if (res.success) {
+        guardandoRef.current = false;
+        await cargar();
         setBorradores((prev) => {
           const copia = { ...prev };
           delete copia[sesion.id];
@@ -291,6 +293,7 @@ export function SedePanel({
         setSectorActivoId(null);
         if (siguienteSesionId) setSesionId(siguienteSesionId);
         setMensaje({ tipo: 'info', texto: `Reservas de ${sesion.nombre} guardadas.` });
+        return;
       } else {
         if (res.error === 'FECHA_LIMITE_VENCIDA') setMapa((m) => m && { ...m, abierto: false });
         const detalle = res.error === 'RESERVAS_INVALIDAS' ? textosErrores(res) : '';

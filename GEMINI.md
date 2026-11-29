@@ -107,6 +107,16 @@ El proyecto se construyó con Claude Code y el plugin **Superpowers**, con este 
 5. **Verificación antes de decir "listo"**: `npm run lint` (0 errores, 0 warnings), `npm test`, `npm run test:db` y `npm run build`.
 6. **Commits** en español con prefijo convencional (`feat:`, `fix:`, `refactor:`, `test:`).
 
+### 5.1 Flujo de trabajo con subagentes (3 niveles)
+
+Para evitar sesgo de confirmación, tests flojos o roturas por sobrecontexto, aplicar uno de estos 3 niveles según el riesgo del cambio:
+
+- **Nivel 1 · Directo (solo Programador):** retoques chicos de UI, copy, estilos o 1 archivo simple sin lógica crítica. Editar → `lint` + tests del archivo.
+- **Nivel 2 · Día a día (Programador + 1 Revisor CR/QA en frío):** features normales, cambios en 2–5 archivos, lógica de componentes o dominio. Al terminar, lanzar 1 subagente read-only en contexto limpio y mostrar los hallazgos (`Crítico / Importante`) al usuario para que decida qué corregir.
+- **Nivel 3 · Crítico / Pre-producción (Programador + Code Reviewer + QA en paralelo):** auth/seguridad, migraciones SQL/RLS, refactors grandes o antes de pasar a producción. Lanzar ambos subagentes read-only en paralelo en contexto limpio (uno enfocado en código/seguridad/contratos y otro en tests flojos y casos borde) y esperar el OK del usuario antes de aplicar los fixes.
+
+**Regla:** los revisores nunca editan archivos ni entran en loops automáticos con el programador; siempre reportan primero al usuario.
+
 **Documentos vigentes, en orden de lectura:**
 - `docs/superpowers/specs/2026-10-22-usherflow-rediseno-y-reservas-design.md`: diseño base (Etapas 1 y 2).
 - `docs/superpowers/specs/2026-10-22-usherflow-etapa-2-design.md`

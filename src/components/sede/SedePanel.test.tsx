@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const llamarRpc = vi.fn();
@@ -259,5 +259,66 @@ describe('SedePanel', () => {
     expect(screen.getByText(/Copiamos tu distribución a Domingo 17/)).toBeTruthy();
     // Centro A en Domingo 17 tiene solo 3 disponibles, así que 5 se acota a 3
     expect(screen.getByRole('button', { name: /Centro A/ }).textContent).toContain('3 lugares');
+  });
+});
+
+describe('SedePanel (modo autenticado eventoId)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('carga desde /api/sede/mapa, guarda en /api/sede/reservas y refresca antes de limpiar borrador', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(MAPA), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(MAPA), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<SedePanel eventoId="ev-123" />);
+    await screen.findByRole('heading', { name: 'Moreno' });
+    expect(fetchMock).toHaveBeenCalledWith('/api/sede/mapa?eventoId=ev-123');
+
+    await user.click(screen.getByRole('button', { name: /Centro A/ }));
+    await user.click(screen.getByRole('button', { name: '+5' }));
+    await user.click(screen.getByRole('button', { name: /Aplicar/ }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/sede/reservas');
+    const bodyGuardado = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    expect(bodyGuardado).toEqual({
+      eventoId: 'ev-123',
+      sesiones: ['Domingo 10'],
+      filas: [
+        { seccion: 'centro', sesion: 'Domingo 10', cantidad: 6, sector: 'Centro A' },
+        { seccion: 'izquierda', sesion: 'Domingo 10', cantidad: 4, sector: 'Izquierda A' },
+      ],
+    });
+    expect(await screen.findByText('Reservas de Domingo 10 guardadas.')).toBeTruthy();
+  });
+
+  it('llama a onSesionExpirada si /api/sede/mapa o /api/sede/reservas devuelven 401', async () => {
+    const onSesionExpirada = vi.fn();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 401 })));
+
+    const { unmount } = render(<SedePanel eventoId="ev-123" onSesionExpirada={onSesionExpirada} />);
+    await waitFor(() => expect(onSesionExpirada).toHaveBeenCalledTimes(1));
+    unmount();
+
+    const user = userEvent.setup();
+    const fetchGuardar401 = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(MAPA), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, error: 'NO_AUTORIZADO' }), { status: 401 }));
+    vi.stubGlobal('fetch', fetchGuardar401);
+
+    render(<SedePanel eventoId="ev-123" onSesionExpirada={onSesionExpirada} />);
+    await screen.findByRole('heading', { name: 'Moreno' });
+    await user.click(screen.getByRole('button', { name: /Centro A/ }));
+    await user.click(screen.getByRole('button', { name: '+5' }));
+    await user.click(screen.getByRole('button', { name: /Aplicar/ }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => expect(onSesionExpirada).toHaveBeenCalledTimes(2));
   });
 });

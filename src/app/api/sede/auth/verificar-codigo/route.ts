@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server';
-import { esCodigoValido, esEmailValido, ipDeRequest, normalizarEmail, verificarLimite } from '@/lib/pastorAuth';
-import { crearSupabaseServidor } from '@/lib/supabaseServer';
+import {
+  COOKIE_PASE_LOGIN,
+  esCodigoValido,
+  esEmailValido,
+  ipDeRequest,
+  leerCookie,
+  normalizarEmail,
+  verificarLimite,
+  verificarPaseLogin,
+} from '@/lib/pastorAuth';
+import { crearSupabaseServidor, crearSupabaseSinCookies } from '@/lib/supabaseServer';
 
 type Modo = 'activacion' | 'login' | 'recuperacion';
 
@@ -24,11 +33,34 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'CODIGO_INVALIDO', mensaje: 'El código debe tener 6 dígitos.' }, { status: 400 });
   }
 
-  if (!verificarLimite(`otp:${ipDeRequest(req)}:${email}`, 6, 10 * 60_000)) {
+  const ip = ipDeRequest(req);
+  if (!verificarLimite(`otp:${ip}:${email}`, 6, 10 * 60_000) || !verificarLimite(`otp:email:${email}`, 12, 10 * 60_000)) {
     return NextResponse.json(
       { ok: false, error: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Pedí un código nuevo en unos minutos.' },
       { status: 429 },
     );
+  }
+
+  // En modo login, exige el pase firmado del paso 1 (contraseña) para evitar degradar el 2FA a 1FA por email.
+  if (modo === 'login') {
+    const pase = leerCookie(req, COOKIE_PASE_LOGIN);
+    if (!verificarPaseLogin(pase, email)) {
+      return NextResponse.json(
+        { ok: false, error: 'CONTRASENA_REQUERIDA', mensaje: 'Volvé a ingresar tu contraseña antes de validar el código.' },
+        { status: 401 },
+      );
+    }
+  } else if (modo === 'activacion') {
+    // Impide saltear el pase de contraseña mandando modo='activacion' para una cuenta ya activa.
+    const pub = crearSupabaseSinCookies();
+    const { data: estadoData } = await pub.rpc('estado_email_pastor', { p_email: email });
+    const estado = (estadoData ?? {}) as { cuenta_activa?: boolean };
+    if (estado.cuenta_activa) {
+      return NextResponse.json(
+        { ok: false, error: 'CONTRASENA_REQUERIDA', mensaje: 'Tu cuenta ya está activa. Ingresá con tu contraseña.' },
+        { status: 401 },
+      );
+    }
   }
 
   const supabase = await crearSupabaseServidor();
@@ -55,5 +87,15 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, requiereContrasena: modo !== 'login' });
+  const res = NextResponse.json({ ok: true, requiereContrasena: modo !== 'login' });
+  if (modo === 'login') {
+    res.cookies.set(COOKIE_PASE_LOGIN, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/api/sede/auth',
+      maxAge: 0,
+    });
+  }
+  return res;
 }

@@ -15,7 +15,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'EMAIL_INVALIDO', mensaje: 'Ingresá un email válido.' }, { status: 400 });
   }
 
-  if (!verificarLimite(`recuperar:${ipDeRequest(req)}:${email}`, 5, 15 * 60_000)) {
+  const ip = ipDeRequest(req);
+  if (!verificarLimite(`recuperar:${ip}:${email}`, 5, 15 * 60_000) || !verificarLimite(`recuperar:email:${email}`, 10, 15 * 60_000)) {
     return NextResponse.json(
       { ok: false, error: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Esperá unos minutos.' },
       { status: 429 },
@@ -26,9 +27,15 @@ export async function POST(req: Request) {
   const { data } = await supabase.rpc('estado_email_pastor', { p_email: email });
   const estado = (data ?? {}) as { autorizado?: boolean };
 
-  // Si está autorizado envía OTP; siempre devuelve éxito genérico si el email es válido para no facilitar enumeración.
+  // Si está autorizado envía OTP; ante error de envío avisa para no dejar al usuario esperando un mail que no salió.
   if (estado.autorizado) {
-    await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error: otpError } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    if (otpError) {
+      return NextResponse.json(
+        { ok: false, error: 'ENVIO_FALLIDO', mensaje: 'No pudimos enviar el código de recuperación. Probá en un minuto.' },
+        { status: 500 },
+      );
+    }
   }
 
   return NextResponse.json({ ok: true, paso: 'codigo_recuperacion' });

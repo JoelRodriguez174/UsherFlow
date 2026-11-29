@@ -13,7 +13,13 @@ export async function GET(req: Request) {
   const { data, error } = await supabase.rpc('obtener_mapa_sede_auth', { p_evento_id: eventoId });
   if (error) {
     const msg = error.message ?? '';
-    const status = msg.includes('NO_AUTENTICADO') || msg.includes('NO_AUTORIZADO') || msg.includes('DOS_FACTORES_REQUERIDO') ? 401 : 500;
+    const status =
+      msg.includes('NO_AUTENTICADO') ||
+      msg.includes('NO_AUTORIZADO') ||
+      msg.includes('DOS_FACTORES_REQUERIDO') ||
+      msg.includes('CLAVE_PENDIENTE')
+        ? 401
+        : 500;
     return NextResponse.json({ success: false, error: status === 401 ? 'NO_AUTORIZADO' : 'ERROR_SERVIDOR' }, { status });
   }
   return NextResponse.json(data);

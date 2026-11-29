@@ -15,7 +15,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'EMAIL_INVALIDO', mensaje: 'Ingresá un email válido.' }, { status: 400 });
   }
 
-  if (!verificarLimite(`iniciar:${ipDeRequest(req)}:${email}`, 10, 10 * 60_000)) {
+  const ip = ipDeRequest(req);
+  if (!verificarLimite(`iniciar:${ip}:${email}`, 10, 10 * 60_000) || !verificarLimite(`iniciar:email:${email}`, 20, 10 * 60_000)) {
     return NextResponse.json(
       { ok: false, error: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.' },
       { status: 429 },

@@ -22,6 +22,8 @@ type Sesion = { id: string; nombre: string; reservas: ReservaServidor[] };
 type Vista = { filas: FilaReserva[]; sedesNuevas: string[]; reservas: number; errores: string[] };
 
 
+const MAX_BYTES_PLANILLA = 2 * 1024 * 1024;
+
 /** Errores por fila del servidor -> texto. `fila` 0 es un error global (sin fila). `linea` traduce a línea de archivo. */
 function textosErrores(res: unknown, linea?: (fila: number) => string): string[] | null {
   const lista = (res as { errores?: unknown }).errores;
@@ -103,6 +105,10 @@ export function ReservasPaso() {
     setErroresCsv([]);
     setMensaje(null);
     if (!archivo || ocupado) return;
+    if (archivo.size > MAX_BYTES_PLANILLA) {
+      setErroresCsv(['El archivo es demasiado grande (máximo 2 MB).']);
+      return;
+    }
     let texto: string;
     if (/\.xlsx$/i.test(archivo.name)) {
       try {

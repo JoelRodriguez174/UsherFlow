@@ -87,7 +87,7 @@ export function SesionesPaso() {
 
   const borrar = () => {
     const evento = aBorrar;
-    if (!evento) return;
+    if (!evento || ocupado) return;
     setABorrar(null);
     void accion(() => llamarOk('borrar_sesion', { p_sesion_id: evento.id }), 'Evento borrado.');
   };
@@ -177,7 +177,7 @@ export function SesionesPaso() {
             <Boton variante="secundario" data-autofocus onClick={() => setABorrar(null)} className="w-full">
               Cancelar
             </Boton>
-            <Boton variante="peligro" onClick={borrar} className="w-full">
+            <Boton variante="peligro" disabled={ocupado} onClick={borrar} className="w-full">
               Sí, borrar
             </Boton>
           </div>

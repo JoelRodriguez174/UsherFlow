@@ -221,7 +221,9 @@ export function SalonPaso() {
     setFilas((fs) => fs.map((f) => (f.uid === u ? { ...f, ...cambio } : f)));
 
   function cambiarDimension(seccion: Seccion, campo: 'filas' | 'sillas', valor: string) {
-    const num = Math.max(0, Math.min(campo === 'filas' ? 80 : 60, Number.parseInt(valor || '0', 10) || 0));
+    const minimo = campo === 'sillas' ? 1 : 0;
+    const maximo = campo === 'filas' ? 80 : 60;
+    const num = Math.max(minimo, Math.min(maximo, Number.parseInt(valor || String(minimo), 10) || minimo));
     setDimensionesEditadas((prev) => ({
       ...(prev ?? dimensionesBase),
       [seccion]: { ...(prev ?? dimensionesBase)[seccion], [campo]: num },

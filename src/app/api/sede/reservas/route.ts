@@ -28,7 +28,13 @@ export async function POST(req: Request) {
 
   if (error) {
     const msg = error.message ?? '';
-    const status = msg.includes('NO_AUTENTICADO') || msg.includes('NO_AUTORIZADO') || msg.includes('DOS_FACTORES_REQUERIDO') ? 401 : 500;
+    const status =
+      msg.includes('NO_AUTENTICADO') ||
+      msg.includes('NO_AUTORIZADO') ||
+      msg.includes('DOS_FACTORES_REQUERIDO') ||
+      msg.includes('CLAVE_PENDIENTE')
+        ? 401
+        : 500;
     return NextResponse.json({ success: false, error: status === 401 ? 'NO_AUTORIZADO' : 'ERROR_SERVIDOR' }, { status });
   }
 

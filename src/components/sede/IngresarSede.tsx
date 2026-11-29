@@ -158,7 +158,11 @@ export function IngresarSede() {
     setError(null);
     setInfo(null);
     try {
-      await postJson('/api/sede/auth/recuperar', { email });
+      const { data } = await postJson('/api/sede/auth/recuperar', { email });
+      if (!data.ok) {
+        setError(data.mensaje ?? 'No pudimos enviar el código de recuperación. Probá en unos minutos.');
+        return;
+      }
       setPassword('');
       setModoCodigo('recuperacion');
       setPaso('codigo');
@@ -190,7 +194,7 @@ export function IngresarSede() {
           : modoCodigo === 'login'
             ? await postJson('/api/sede/auth/login', { email, password })
             : await postJson('/api/sede/auth/recuperar', { email });
-      if (modoCodigo !== 'recuperacion' && !res.data.ok) {
+      if (!res.data.ok) {
         setError(res.data.mensaje ?? 'No pudimos reenviar el código. Probá en unos segundos.');
         return;
       }
@@ -442,7 +446,6 @@ export function IngresarSede() {
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  maxLength={6}
                   required
                   placeholder="000000"
                   value={codigo}

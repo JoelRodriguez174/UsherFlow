@@ -102,6 +102,7 @@ select pg_temp.set_jwt((select uid from _u), 'pastor.moreno.f2@iglesia.org', 'se
   jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch from now())::bigint)));
 
 select is(public.confirmar_2fa_pastor()->>'success', 'true', 'confirmar_2fa_pastor aprueba con OTP reciente');
+select public.marcar_clave_pastor_definida();
 select is(public.obtener_eventos_pastor()->'sede'->>'nombre', 'Moreno F2', 'obtener_eventos_pastor devuelve la sede del pastor');
 select is(
   (public.obtener_mapa_sede_auth((select ea from _k))->'sesiones'->0->'sectores'->0->>'disponibles')::int,

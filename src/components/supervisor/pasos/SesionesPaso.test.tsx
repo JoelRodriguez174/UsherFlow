@@ -79,10 +79,33 @@ describe('SesionesPaso', () => {
     render(<SesionesPaso />);
     await user.type(await screen.findByLabelText('Nombre del evento'), 'Domingo 18');
     await user.type(screen.getByLabelText('Inicio'), '2026-10-25T18:30');
-    await user.type(screen.getByLabelText('Fin'), '2026-10-25T18:00');
+    await user.type(screen.getByLabelText('Fin'), '2026-10-25T18:30');
     await user.click(screen.getByRole('button', { name: 'Guardar evento' }));
     expect(await screen.findByText(/posterior al inicio/i)).toBeTruthy();
     expect(llamadas('guardar_sesion')).toHaveLength(0);
+  });
+
+  it('si Fin queda vacío no envía p_fin_at y si el servidor trae fin_at muestra Inicio → Fin', async () => {
+    const user = userEvent.setup();
+    llamarRpc.mockImplementation(async (nombre: string) =>
+      nombre === 'obtener_reservas'
+        ? {
+            ...OBTENER,
+            sesiones: [{ id: 's1', nombre: 'Domingo 10', inicio_at: '2026-10-25T13:00:00Z', fin_at: '2026-10-25T15:30:00Z', reservas: [] }],
+          }
+        : { success: true },
+    );
+    render(<SesionesPaso />);
+    expect(await screen.findByText(/10:00 → .*12:30/)).toBeTruthy();
+    await user.type(screen.getByLabelText('Nombre del evento'), 'Viernes 20');
+    await user.type(screen.getByLabelText('Inicio'), '2026-10-23T20:00');
+    await user.click(screen.getByRole('button', { name: 'Guardar evento' }));
+    await waitFor(() => expect(llamadas('guardar_sesion')).toHaveLength(1));
+    expect(llamadas('guardar_sesion')[0][1]).toEqual({
+      p_clave: 'SUPER1',
+      p_nombre: 'Viernes 20',
+      p_inicio_at: '2026-10-23T20:00:00-03:00',
+    });
   });
 
   it('borrar una sesión pide confirmación', async () => {

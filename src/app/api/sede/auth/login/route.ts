@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server';
-import { esEmailValido, ipDeRequest, normalizarEmail, verificarLimite } from '@/lib/pastorAuth';
+import {
+  COOKIE_PASE_LOGIN,
+  esEmailValido,
+  firmarPaseLogin,
+  ipDeRequest,
+  normalizarEmail,
+  verificarLimite,
+} from '@/lib/pastorAuth';
 import { crearSupabaseSinCookies } from '@/lib/supabaseServer';
 
 export async function POST(req: Request) {
@@ -16,7 +23,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'DATOS_INVALIDOS', mensaje: 'Completá email y contraseña.' }, { status: 400 });
   }
 
-  if (!verificarLimite(`login:${ipDeRequest(req)}:${email}`, 8, 10 * 60_000)) {
+  const ip = ipDeRequest(req);
+  if (!verificarLimite(`login:${ip}:${email}`, 8, 10 * 60_000) || !verificarLimite(`login:email:${email}`, 15, 10 * 60_000)) {
     return NextResponse.json(
       { ok: false, error: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.' },
       { status: 429 },
@@ -33,7 +41,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Valida contraseña en un cliente stateless: NO persiste ninguna cookie antes del código de 6 dígitos.
+  // Valida contraseña en un cliente stateless: NO persiste ninguna sesión Supabase antes del código de 6 dígitos.
   const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
   if (loginError) {
     return NextResponse.json(
@@ -53,5 +61,14 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, paso: 'codigo_2fa' });
+  // Emite un pase efímero HttpOnly firmado que vincula el paso 1 (contraseña) con el paso 2 (OTP).
+  const res = NextResponse.json({ ok: true, paso: 'codigo_2fa' });
+  res.cookies.set(COOKIE_PASE_LOGIN, firmarPaseLogin(email), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/sede/auth',
+    maxAge: 600,
+  });
+  return res;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
@@ -66,6 +66,10 @@ export function SedePagina() {
       vivo = false;
     };
   }, []);
+
+  const manejarSesionExpirada = useCallback(() => {
+    router.replace('/');
+  }, [router]);
 
   async function cerrarSesion() {
     if (saliendo) return;
@@ -148,7 +152,7 @@ export function SedePagina() {
               <SedePanel
                 key={eventoId ?? acceso.eventos[0].id}
                 eventoId={eventoId ?? acceso.eventos[0].id}
-                onSesionExpirada={() => router.replace('/')}
+                onSesionExpirada={manejarSesionExpirada}
               />
             </>
           )}

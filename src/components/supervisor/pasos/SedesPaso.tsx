@@ -382,7 +382,7 @@ export function SedesPaso() {
             <label htmlFor={`${idBase}-sede`} className="text-base text-texto">
               Agregar sede
             </label>
-            <input id={`${idBase}-sede`} type="text" value={nuevaSede} onChange={(e) => setNuevaSede(e.target.value)} autoComplete="off" placeholder="Ej. Pilar" aria-describedby={`${idBase}-ayuda`} className={CLASE_INPUT} />
+            <input id={`${idBase}-sede`} type="text" required value={nuevaSede} onChange={(e) => setNuevaSede(e.target.value)} autoComplete="off" placeholder="Ej. Pilar" aria-describedby={`${idBase}-ayuda`} className={CLASE_INPUT} />
             <p id={`${idBase}-ayuda`} className="text-xs text-texto-suave">
               Los nombres no distinguen mayúsculas ni acentos.
             </p>
