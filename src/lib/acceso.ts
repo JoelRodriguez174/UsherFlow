@@ -2,7 +2,7 @@ import type { Rol } from '@/domain/types';
 import { SECCIONES } from '@/domain/types';
 
 const CLAVE_STORAGE = 'usherflow.acceso';
-const ROLES: readonly Rol[] = ['puerta', ...SECCIONES, 'supervisor', 'sede'];
+const ROLES: readonly Rol[] = ['puerta', ...SECCIONES, 'supervisor'];
 
 function esRol(v: unknown): v is Rol {
   return typeof v === 'string' && (ROLES as readonly string[]).includes(v);

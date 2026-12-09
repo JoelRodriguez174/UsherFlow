@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { SECCIONES, type Seccion } from "@/domain/types";
 
-export type EstadoSector = "disponible" | "pocos" | "agotado" | "preferido" | "asignado";
+export type EstadoSector = "disponible" | "pocos" | "agotado" | "asignado";
 
 export interface SectorMapa {
   id: number;
@@ -26,8 +26,6 @@ interface MapaSalonProps {
   onAlternar?(id: number): void;
   deshabilitado?: boolean;
   etiquetaEscenario?: string;
-  /** Texto del estado "preferido" (estado y leyenda). El pastor ve "Tu preferencia"; el supervisor, "Pedido por alguna sede". */
-  etiquetaPreferido?: string;
   /** Texto del estado "asignado" (estado y leyenda). Por defecto "Asignado"; en reservas del pastor, "Tu reserva". */
   etiquetaAsignado?: string;
   /** Estados visibles en la leyenda inferior. */
@@ -59,11 +57,6 @@ const ESTADOS: Record<EstadoSector, { texto: string; clases: string; muestra: st
     clases: "border-borde bg-ocupado text-texto",
     muestra: "border-borde bg-ocupado",
   },
-  preferido: {
-    texto: "Tu preferencia",
-    clases: "border-dashed border-acento bg-superficie-alta text-texto",
-    muestra: "border-dashed border-acento bg-superficie-alta",
-  },
   asignado: {
     texto: "Asignado",
     clases: "border-acento bg-acento text-fondo",
@@ -71,7 +64,7 @@ const ESTADOS: Record<EstadoSector, { texto: string; clases: string; muestra: st
   },
 };
 
-const LEYENDA_DEFECTO: EstadoSector[] = ["disponible", "agotado", "preferido", "asignado"];
+const LEYENDA_DEFECTO: EstadoSector[] = ["disponible", "agotado", "asignado"];
 
 /** Altura mínima suavemente proporcional a la cantidad de filas que abarca el sector. */
 function alturaPorFilas(desde: number, hasta: number): string {
@@ -86,7 +79,6 @@ export function MapaSalon({
   onAlternar,
   deshabilitado = false,
   etiquetaEscenario = "ESCENARIO",
-  etiquetaPreferido = "Tu preferencia",
   etiquetaAsignado = "Asignado",
   leyenda = LEYENDA_DEFECTO,
   permitirAsignado = false,
@@ -97,7 +89,6 @@ export function MapaSalon({
   const seccionesVisibles: readonly Seccion[] = zona === "todas" ? SECCIONES : [zona];
   const vistaAmpliada = zona !== "todas";
   const textoDe = (e: EstadoSector) => {
-    if (e === "preferido") return etiquetaPreferido;
     if (e === "asignado") return etiquetaAsignado;
     return ESTADOS[e].texto;
   };
@@ -146,7 +137,6 @@ export function MapaSalon({
                     const alternable =
                       s.estado === "disponible" ||
                       s.estado === "pocos" ||
-                      s.estado === "preferido" ||
                       (permitirAsignado && s.estado === "asignado");
                     const inactivo = deshabilitado || !onAlternar || !alternable;
                     const atenuado = soloDisponibles && s.estado === "agotado";
@@ -170,13 +160,7 @@ export function MapaSalon({
                         key={s.id}
                         type="button"
                         title={textoTooltip ?? undefined}
-                        aria-pressed={
-                          onAlternar && alternable
-                            ? permitirAsignado
-                              ? Boolean(s.seleccionado)
-                              : s.estado === "preferido"
-                            : undefined
-                        }
+                        aria-pressed={onAlternar && alternable ? Boolean(s.seleccionado) : undefined}
                         aria-disabled={inactivo || undefined}
                         onClick={() => {
                           if (!inactivo) onAlternar?.(s.id);

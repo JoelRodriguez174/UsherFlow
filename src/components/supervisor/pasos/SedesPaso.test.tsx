@@ -25,8 +25,8 @@ const MAPA = {
   fecha_limite: '2026-11-01T21:30:00Z',
   sectores: [{ id: 1, seccion: 'centro', nombre: 'único', fila_desde: 1, fila_hasta: 20, capacidad: 100 }],
   sedes: [
-    { sede_id: 'sede-1', nombre: 'Moreno', clave_acceso: null, email_autorizado: null, cuenta_activa: false, preferencias: [] },
-    { sede_id: 'sede-2', nombre: 'Catán', clave_acceso: null, email_autorizado: 'catan@iglesia.org', cuenta_activa: true, preferencias: [1] },
+    { sede_id: 'sede-1', nombre: 'Moreno', email_autorizado: null, cuenta_activa: false },
+    { sede_id: 'sede-2', nombre: 'Catán', email_autorizado: 'catan@iglesia.org', cuenta_activa: true },
   ],
   sesiones: [],
 };
@@ -146,7 +146,7 @@ describe('SedesPaso', () => {
           return creada
             ? {
                 ...MAPA,
-                sedes: [...MAPA.sedes, { sede_id: 'sede-9', nombre: 'Pilar', clave_acceso: null, email_autorizado: null, cuenta_activa: false, preferencias: [] }],
+                sedes: [...MAPA.sedes, { sede_id: 'sede-9', nombre: 'Pilar', email_autorizado: null, cuenta_activa: false }],
               }
             : MAPA;
         }

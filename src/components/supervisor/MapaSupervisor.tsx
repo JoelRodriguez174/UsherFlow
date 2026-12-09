@@ -13,10 +13,8 @@ export type SectorServidor = { id: number; seccion: Seccion; nombre: string; fil
 export type SedeServidor = {
   sede_id: string;
   nombre: string;
-  clave_acceso: string | null;
   email_autorizado?: string | null;
   cuenta_activa?: boolean;
-  preferencias: number[];
 };
 export type SesionServidor = { id: string; nombre: string; inicio_at: string; asignado: Array<{ sector_id: number; sede_id: string; cantidad: number }> };
 /** Respuesta de `obtener_mapa_supervisor` ya normalizada (arreglos siempre presentes). */
@@ -60,7 +58,6 @@ export function MapaSupervisor({ clave, version = 0 }: { clave: string; version?
   const sesion = mapa?.sesiones.find((s) => s.id === sesionId) ?? mapa?.sesiones[0] ?? null;
 
   const sectores: SectorMapa[] = (mapa?.sectores ?? []).map((s) => {
-    const piden = mapa?.sedes.filter((d) => d.preferencias.includes(s.id)).map((d) => d.nombre) ?? [];
     const asignado = sesion?.asignado.filter((a) => a.sector_id === s.id).reduce((n, a) => n + a.cantidad, 0) ?? 0;
     return {
       id: s.id,
@@ -68,8 +65,8 @@ export function MapaSupervisor({ clave, version = 0 }: { clave: string; version?
       nombre: s.nombre,
       filaDesde: s.fila_desde,
       filaHasta: s.fila_hasta,
-      estado: asignado > 0 ? 'asignado' : piden.length > 0 ? 'preferido' : 'disponible',
-      detalle: `${piden.length > 0 ? `Piden: ${piden.join(', ')}` : 'Sin pedidos'} · Asignado: ${asignado}/${s.capacidad}`,
+      estado: asignado > 0 ? 'asignado' : 'disponible',
+      detalle: `Asignado: ${asignado}/${s.capacidad}`,
       capacidad: s.capacidad,
       libres: Math.max(0, s.capacidad - asignado),
       seleccionado: sectorActivoId === s.id,
@@ -125,7 +122,6 @@ export function MapaSupervisor({ clave, version = 0 }: { clave: string; version?
           )}
           <MapaSalon
             sectores={sectores}
-            etiquetaPreferido="Pedido por alguna sede"
             zona={zona}
             permitirAsignado
             onAlternar={(id) => setSectorActivoId((prev) => (prev === id ? null : id))}

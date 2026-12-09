@@ -9,7 +9,7 @@ afterEach(cleanup);
 const sectores: SectorMapa[] = [
   { id: 1, seccion: "izquierda", nombre: "adelante", filaDesde: 1, filaHasta: 6, estado: "agotado" },
   { id: 2, seccion: "izquierda", nombre: "medio", filaDesde: 7, filaHasta: 13, estado: "disponible", detalle: "quedan 14" },
-  { id: 3, seccion: "centro", nombre: "medio", filaDesde: 7, filaHasta: 13, estado: "preferido" },
+  { id: 3, seccion: "centro", nombre: "medio", filaDesde: 7, filaHasta: 13, estado: "pocos", seleccionado: true },
   { id: 4, seccion: "derecha", nombre: "atrás", filaDesde: 14, filaHasta: 20, estado: "asignado", detalle: "40 lugares" },
 ];
 
@@ -27,11 +27,11 @@ describe("MapaSalon", () => {
     expect(boton(1).textContent).toContain("Agotado");
     expect(boton(2).textContent).toContain("Disponible");
     expect(boton(2).textContent).toContain("quedan 14");
-    expect(boton(3).textContent).toContain("Tu preferencia");
+    expect(boton(3).textContent).toContain("Quedan pocos");
     expect(boton(4).textContent).toContain("Asignado");
   });
 
-  it("clic en disponible llama onAlternar con el id; agotado y asignado no", async () => {
+  it("clic en disponible o pocos llama onAlternar con el id; agotado y asignado no", async () => {
     const onAlternar = vi.fn();
     render(<MapaSalon sectores={sectores} onAlternar={onAlternar} />);
     await userEvent.click(boton(2));
@@ -85,24 +85,13 @@ describe("MapaSalon", () => {
     expect(nombres[1]).toContain("adelante");
   });
 
-  it("incluye la leyenda y la etiqueta personalizada del escenario", () => {
+  it("incluye la leyenda por defecto y la etiqueta personalizada del escenario", () => {
     render(<MapaSalon sectores={sectores} etiquetaEscenario="PÚLPITO" />);
     expect(screen.getByText("PÚLPITO")).toBeTruthy();
     const ley = screen.getByRole("list", { name: "Leyenda" });
-    for (const t of ["Disponible", "Agotado", "Tu preferencia", "Asignado"]) {
+    for (const t of ["Disponible", "Agotado", "Asignado"]) {
       expect(within(ley).getByText(t)).toBeTruthy();
     }
-  });
-  it("etiquetaPreferido reemplaza 'Tu preferencia' en el estado y en la leyenda", () => {
-    render(<MapaSalon sectores={sectores} etiquetaPreferido="Pedido por alguna sede" />);
-    expect(boton(3).textContent).toContain("Pedido por alguna sede");
-    expect(screen.queryByText("Tu preferencia")).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Leyenda" })).getByText("Pedido por alguna sede")).toBeTruthy();
-  });
-
-  it("por defecto la leyenda dice 'Tu preferencia'", () => {
-    render(<MapaSalon sectores={sectores} />);
-    expect(within(screen.getByRole("list", { name: "Leyenda" })).getByText("Tu preferencia")).toBeTruthy();
   });
 
   it("sin onAlternar ningún botón lleva aria-pressed; con onAlternar sí", () => {

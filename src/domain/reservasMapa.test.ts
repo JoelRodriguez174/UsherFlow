@@ -44,7 +44,7 @@ describe('reservasMapa', () => {
     expect(resumenSesion({})).toEqual({ totalLugares: 0, cantidadSectores: 0 });
   });
 
-  it('arma las filas para guardar_reservas_sede omitiendo los sectores en cero', () => {
+  it('arma las filas para guardar_reservas_sede_auth omitiendo los sectores en cero', () => {
     const sectores = [
       { id: 1, seccion: 'izquierda' as const, nombre: 'Izquierda A' },
       { id: 2, seccion: 'centro' as const, nombre: 'Centro A' },

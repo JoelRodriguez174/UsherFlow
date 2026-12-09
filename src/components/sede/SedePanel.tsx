@@ -12,10 +12,9 @@ import {
   resumenSesion,
 } from '@/domain/reservasMapa';
 import { mostrarHora } from '@/lib/fechas';
-import { ClaveInvalidaError, llamarRpc, mensajeDeError } from '@/lib/rpc';
+import { mensajeDeError } from '@/lib/rpc';
 import { MapaSalon, type EstadoSector, type SectorMapa } from '@/components/mapa/MapaSalon';
 import { SelectorZona, type FiltroZona } from '@/components/mapa/SelectorZona';
-import { PantallaClaveInvalida } from '@/components/paginas/PantallaClaveInvalida';
 import { Aviso } from '@/components/ui/Aviso';
 import { Boton } from '@/components/ui/Boton';
 import { GuiaUso } from '@/components/ui/GuiaUso';
@@ -41,7 +40,6 @@ type Mapa = {
   fecha_limite: string | null;
   abierto: boolean;
   sectores: SectorServidor[];
-  preferencias: number[];
   sesiones: SesionServidor[];
 };
 type Mensaje = { tipo: 'error' | 'info'; texto: string };
@@ -78,12 +76,10 @@ function esEscritorioActual(): boolean {
 }
 
 export function SedePanel({
-  clave,
   eventoId,
   onSesionExpirada,
 }: {
-  clave?: string;
-  eventoId?: string;
+  eventoId: string;
   onSesionExpirada?(): void;
 }) {
   const [mapa, setMapa] = useState<Mapa | null>(null);
@@ -98,34 +94,30 @@ export function SedePanel({
   const [cambioPendienteId, setCambioPendienteId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<Mensaje | null>(null);
   const [falloCarga, setFalloCarga] = useState(false);
-  const [claveInvalida, setClaveInvalida] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const guardandoRef = useRef(false);
   const esEscritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioActual, () => false);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (): Promise<boolean> => {
     try {
-      let res: Record<string, unknown>;
-      if (eventoId) {
-        const http = await fetch(`/api/sede/mapa?eventoId=${encodeURIComponent(eventoId)}`);
-        if (http.status === 401) {
-          onSesionExpirada?.();
-          return;
-        }
-        res = (await http.json()) as Record<string, unknown>;
-      } else {
-        res = await llamarRpc('obtener_mapa_sede', { p_clave: clave ?? '' });
+      const http = await fetch(`/api/sede/mapa?eventoId=${encodeURIComponent(eventoId)}`);
+      if (http.status === 401) {
+        onSesionExpirada?.();
+        return false;
       }
+      if (!http.ok) throw new Error(`HTTP_${http.status}`);
+      const res = (await http.json()) as Record<string, unknown>;
       if (!res.success) throw new Error(String(res.error));
-      if (guardandoRef.current) return;
+      if (guardandoRef.current) return false;
       const m = res as unknown as Mapa;
       setMapa(m);
       setFalloCarga(false);
-    } catch (e) {
-      if (e instanceof ClaveInvalidaError) setClaveInvalida(true);
-      else setFalloCarga(true);
+      return true;
+    } catch {
+      setFalloCarga(true);
+      return false;
     }
-  }, [clave, eventoId, onSesionExpirada]);
+  }, [eventoId, onSesionExpirada]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial desde el servidor
@@ -146,8 +138,6 @@ export function SedePanel({
   );
   const hayCambios = useMemo(() => hayCambiosEnSesion(confirmado, borrador), [confirmado, borrador]);
   const resumen = useMemo(() => resumenSesion(borrador), [borrador]);
-
-  if (claveInvalida) return <PantallaClaveInvalida tipo="sede" />;
 
   if (mapa === null) {
     return (
@@ -261,53 +251,57 @@ export function SedePanel({
     setMensaje(null);
     const filas = filasParaGuardar(mapa.sectores, sesion.nombre, borrador);
     try {
-      let res: Record<string, unknown>;
-      if (eventoId) {
-        const http = await fetch('/api/sede/reservas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ eventoId, filas, sesiones: [sesion.nombre] }),
-        });
-        if (http.status === 401) {
-          onSesionExpirada?.();
-          return;
-        }
-        res = (await http.json()) as Record<string, unknown>;
-      } else {
-        res = await llamarRpc('guardar_reservas_sede', {
-          p_clave: clave ?? '',
-          p_filas: filas,
-          p_sesiones: [sesion.nombre],
-        });
+      const http = await fetch('/api/sede/reservas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventoId, filas, sesiones: [sesion.nombre] }),
+      });
+      if (http.status === 401) {
+        onSesionExpirada?.();
+        return;
       }
-      if (res.success) {
+      let res: Record<string, unknown> | null = null;
+      try {
+        res = (await http.json()) as Record<string, unknown>;
+      } catch {
+        res = null;
+      }
+      if (!http.ok && (!res || typeof res.error !== 'string')) {
+        setMensaje({ tipo: 'error', texto: 'No pudimos guardar tus reservas. Probá de nuevo.' });
+        return;
+      }
+      if (res?.success) {
         guardandoRef.current = false;
-        await cargar();
-        setBorradores((prev) => {
-          const copia = { ...prev };
-          delete copia[sesion.id];
-          return copia;
-        });
+        const refrescado = await cargar();
+        if (refrescado) {
+          setBorradores((prev) => {
+            const copia = { ...prev };
+            delete copia[sesion.id];
+            return copia;
+          });
+        }
         setDetalleAbierto(false);
         setCambioPendienteId(null);
         setSectorActivoId(null);
         if (siguienteSesionId) setSesionId(siguienteSesionId);
-        setMensaje({ tipo: 'info', texto: `Reservas de ${sesion.nombre} guardadas.` });
+        setMensaje({
+          tipo: 'info',
+          texto: refrescado
+            ? `Reservas de ${sesion.nombre} guardadas.`
+            : `Reservas de ${sesion.nombre} guardadas, pero no pudimos actualizar el mapa.`,
+        });
         return;
       } else {
-        if (res.error === 'FECHA_LIMITE_VENCIDA') setMapa((m) => m && { ...m, abierto: false });
-        const detalle = res.error === 'RESERVAS_INVALIDAS' ? textosErrores(res) : '';
+        const codigo = typeof res?.error === 'string' ? res.error : '';
+        if (codigo === 'FECHA_LIMITE_VENCIDA') setMapa((m) => m && { ...m, abierto: false });
+        const detalle = codigo === 'RESERVAS_INVALIDAS' && res ? textosErrores(res) : '';
         setMensaje({
           tipo: 'error',
-          texto: [mensajeDeError(String(res.error)), detalle].filter(Boolean).join(' '),
+          texto: [mensajeDeError(codigo), detalle].filter(Boolean).join(' '),
         });
       }
-    } catch (e) {
-      if (e instanceof ClaveInvalidaError) {
-        setClaveInvalida(true);
-        return;
-      }
-      setMensaje({ tipo: 'error', texto: mensajeDeError('ERROR_DE_RED') });
+    } catch {
+      setMensaje({ tipo: 'error', texto: 'Sin conexión: no pudimos guardar tus reservas. Probá de nuevo.' });
     } finally {
       guardandoRef.current = false;
       setGuardando(false);

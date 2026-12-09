@@ -15,9 +15,9 @@ describe('acceso', () => {
     expect(leerAcceso()).toEqual({ clave: 'clave-1', rol: 'centro' });
   });
 
-  it('acepta el rol sede', () => {
-    guardarAcceso('clave-2', 'sede');
-    expect(leerAcceso()).toEqual({ clave: 'clave-2', rol: 'sede' });
+  it('rechaza el rol legacy sede en leerAcceso', () => {
+    sessionStorage.setItem('usherflow.acceso', JSON.stringify({ clave: 'clave-2', rol: 'sede' }));
+    expect(leerAcceso()).toBeNull();
   });
 
   it('un valor corrupto o con rol inválido da null', () => {

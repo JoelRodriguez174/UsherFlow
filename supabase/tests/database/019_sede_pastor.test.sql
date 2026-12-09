@@ -132,7 +132,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- obtener_mapa_supervisor + privacidad en obtener_mapa_sede
+-- obtener_mapa_supervisor + privacidad en obtener_mapa_sede_auth
 -- ---------------------------------------------------------------------------
 select is(
   (select e->>'email_autorizado'
@@ -150,13 +150,26 @@ select is(
   'cuenta_activa es false si el email todavía no tiene cuenta confirmada'
 );
 
--- Privacidad: obtener_mapa_sede nunca filtra emails de sede_pastor
-create temp table _c as
-  select public.generar_acceso_sede((select ks from _k), (select moreno from _s))->>'clave' as moreno;
+-- Privacidad: obtener_mapa_sede_auth nunca filtra emails de sede_pastor
+create temp table _u19 as select gen_random_uuid() as uid;
+insert into auth.users (id, email, aud, role, email_confirmed_at, encrypted_password)
+values ((select uid from _u19), 'moron@iglesia.org', 'authenticated', 'authenticated', now(), 'hash');
+select set_config('request.jwt.claims', jsonb_build_object(
+  'sub', (select uid::text from _u19),
+  'email', 'moron@iglesia.org',
+  'session_id', 'sess-t19',
+  'role', 'authenticated',
+  'amr', jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch from now())::bigint))
+)::text, true);
+select public.confirmar_2fa_pastor();
+select public.marcar_clave_pastor_definida();
+
+create temp table _m19 as select public.obtener_mapa_sede_auth((select ea from _k)) as r;
 select ok(
-  position('moron@iglesia.org' in public.obtener_mapa_sede((select moreno from _c))::text) = 0
-  and position('moreno@iglesia.org' in public.obtener_mapa_sede((select moreno from _c))::text) = 0,
-  'obtener_mapa_sede no expone emails autorizados'
+  (select (r->>'success')::boolean from _m19)
+  and position('moron@iglesia.org' in (select r::text from _m19)) = 0
+  and position('moreno@iglesia.org' in (select r::text from _m19)) = 0,
+  'obtener_mapa_sede_auth devuelve success=true y no expone emails autorizados'
 );
 
 select * from finish();

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { SECCIONES, type Rol } from '@/domain/types';
 import { guardarAcceso } from '@/lib/acceso';
 
-const ROLES: readonly Rol[] = ['puerta', ...SECCIONES, 'supervisor', 'sede'];
+const ROLES: readonly Rol[] = ['puerta', ...SECCIONES, 'supervisor'];
 
 function esRol(v: string | null): v is Rol {
   return v !== null && (ROLES as readonly string[]).includes(v);
@@ -15,7 +15,6 @@ function esRol(v: string | null): v is Rol {
 function destinoDe(rol: Rol): string {
   if (rol === 'puerta') return '/puerta';
   if (rol === 'supervisor') return '/supervisor';
-  if (rol === 'sede') return '/sede';
   return `/seccion/${rol}`;
 }
 

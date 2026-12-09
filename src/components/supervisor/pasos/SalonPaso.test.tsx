@@ -35,8 +35,8 @@ const MAPA = {
   fecha_limite: null,
   sectores: [{ id: 1, seccion: 'centro', nombre: 'único', fila_desde: 1, fila_hasta: 20, capacidad: 100 }],
   sedes: [
-    { sede_id: 'sede-1', nombre: 'Moreno', clave_acceso: null, preferencias: [] },
-    { sede_id: 'sede-2', nombre: 'Catán', clave_acceso: 'VIEJA', preferencias: [1] },
+    { sede_id: 'sede-1', nombre: 'Moreno' },
+    { sede_id: 'sede-2', nombre: 'Catán' },
   ],
   sesiones: [],
 };
@@ -215,25 +215,6 @@ describe('SalonPaso: sectores', () => {
     await waitFor(() => expect(llamadas('reiniciar_salon')).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Ir a Reservas' })).toBeNull());
     expect(screen.queryByText('msg:SECTORES_CON_ASIGNACIONES')).toBeNull();
-  });
-
-  describe('aviso de preferencias', () => {
-    const AVISO = 'Las preferencias de las sedes se conservan solo en los sectores cuyo rango de filas no cambie.';
-
-    it('aparece si alguna sede tiene preferencias', async () => {
-      render(<SalonPaso />);
-      await screen.findByDisplayValue('único');
-      expect(screen.getByText(AVISO)).toBeTruthy();
-    });
-
-    it('no aparece si ninguna sede tiene preferencias', async () => {
-      llamarRpc.mockImplementation(async (nombre: string) =>
-        nombre === 'obtener_mapa_supervisor' ? { ...MAPA, sedes: MAPA.sedes.map((s) => ({ ...s, preferencias: [] })) } : { success: true },
-      );
-      render(<SalonPaso />);
-      await screen.findByDisplayValue('único');
-      expect(screen.queryByText(AVISO)).toBeNull();
-    });
   });
 });
 

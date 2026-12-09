@@ -40,4 +40,4 @@ export interface EstadoSalon {
   sectores: Sector[];
 }
 
-export type Rol = 'puerta' | Seccion | 'supervisor' | 'sede';
+export type Rol = 'puerta' | Seccion | 'supervisor';

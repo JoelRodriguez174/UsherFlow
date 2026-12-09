@@ -42,11 +42,12 @@ describe('/entrar', () => {
     expect(leerAcceso()).toEqual({ clave: 'xyz', rol: 'supervisor' });
   });
 
-  it('rol=sede guarda el acceso y va a /sede', () => {
+  it('rol=sede ya no es válido en /entrar (los pastores ingresan por /)', () => {
     consulta = 'k=pastor&rol=sede';
     render(<EntrarPage />);
-    expect(leerAcceso()).toEqual({ clave: 'pastor', rol: 'sede' });
-    expect(replace).toHaveBeenCalledWith('/sede');
+    expect(screen.getByRole('alert').textContent).toMatch(/QR/);
+    expect(replace).not.toHaveBeenCalled();
+    expect(leerAcceso()).toBeNull();
   });
 
   it('con un rol inválido muestra el error y no guarda ni navega', () => {

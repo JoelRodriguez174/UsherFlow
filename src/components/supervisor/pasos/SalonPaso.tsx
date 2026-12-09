@@ -77,7 +77,6 @@ export function SalonPaso() {
   const { llamar, llamarOk, mensaje, setMensaje } = useRpcSupervisor(claves.claveSupervisor);
   const [filas, setFilas] = useState<FilaSector[]>([]);
   const [rangosServidor, setRangosServidor] = useState<Partial<Record<Seccion, [number, number]>>>({});
-  const [hayPreferencias, setHayPreferencias] = useState(false);
   const [cargado, setCargado] = useState(false);
   const [erroresSectores, setErroresSectores] = useState<string[]>([]);
   const [conAsignaciones, setConAsignaciones] = useState(false);
@@ -113,7 +112,6 @@ export function SalonPaso() {
         ];
       }
       setRangosServidor(rangos);
-      setHayPreferencias(mapa.sedes.some((s) => s.preferencias.length > 0));
       setFilas(mapa.sectores.map((s) => nueva(s.seccion, s.nombre, String(s.fila_desde), String(s.fila_hasta))));
       setCargado(true);
     });
@@ -620,11 +618,6 @@ export function SalonPaso() {
                   <li key={i}>{t}</li>
                 ))}
               </ul>
-            )}
-            {hayPreferencias && (
-              <p className="text-sm text-texto-suave">
-                Las preferencias de las sedes se conservan solo en los sectores cuyo rango de filas no cambie.
-              </p>
             )}
             <Boton type="submit" tamano="grande" disabled={ocupado} className="w-full">
               Guardar sectores

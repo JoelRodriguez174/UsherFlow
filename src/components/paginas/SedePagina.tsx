@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
-import { leerAcceso } from '@/lib/acceso';
 import { Boton } from '@/components/ui/Boton';
 import { MarcaICC } from '@/components/ui/MarcaICC';
 import { SedePanel } from '@/components/sede/SedePanel';
@@ -19,53 +18,62 @@ type EventoPastor = {
 type EstadoAcceso =
   | { tipo: 'cargando' }
   | { tipo: 'autenticado'; sedeNombre: string; eventos: EventoPastor[] }
-  | { tipo: 'clave_legacy'; clave: string }
+  | { tipo: 'error' }
   | { tipo: 'sin_sesion' };
 
 /**
  * Pantalla del pastor de sede: usa la sesión autenticada con 2FA (cookies HttpOnly vía /api/sede/sesion).
- * Si no hay sesión ni clave heredada, redirige a `/sede/ingresar`.
+ * Si no hay sesión, ofrece ingresar con su cuenta de sede.
  */
 export function SedePagina() {
   const router = useRouter();
   const [acceso, setAcceso] = useState<EstadoAcceso>({ tipo: 'cargando' });
   const [eventoId, setEventoId] = useState<string | null>(null);
   const [saliendo, setSaliendo] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const comprobar = useCallback(async () => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setAcceso({ tipo: 'cargando' });
+    try {
+      const res = await fetch('/api/sede/sesion', { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      if (res.status === 401) {
+        setAcceso({ tipo: 'sin_sesion' });
+        return;
+      }
+      if (!res.ok) {
+        setAcceso({ tipo: 'error' });
+        return;
+      }
+      const data = (await res.json()) as {
+        autenticado?: boolean;
+        sede?: { nombre?: string };
+        eventos?: EventoPastor[];
+      };
+      if (ctrl.signal.aborted) return;
+      if (data.autenticado) {
+        const lista = Array.isArray(data.eventos) ? data.eventos : [];
+        setAcceso({ tipo: 'autenticado', sedeNombre: data.sede?.nombre ?? 'Mi sede', eventos: lista });
+        if (lista[0]) setEventoId(lista[0].id);
+        return;
+      }
+      setAcceso({ tipo: 'sin_sesion' });
+    } catch {
+      if (ctrl.signal.aborted) return;
+      setAcceso({ tipo: 'error' });
+    }
+  }, []);
 
   useEffect(() => {
-    let vivo = true;
-    async function comprobar() {
-      try {
-        const res = await fetch('/api/sede/sesion');
-        if (res.ok) {
-          const data = (await res.json()) as {
-            autenticado?: boolean;
-            sede?: { nombre?: string };
-            eventos?: EventoPastor[];
-          };
-          if (vivo && data.autenticado) {
-            const lista = Array.isArray(data.eventos) ? data.eventos : [];
-            setAcceso({ tipo: 'autenticado', sedeNombre: data.sede?.nombre ?? 'Mi sede', eventos: lista });
-            if (lista[0]) setEventoId(lista[0].id);
-            return;
-          }
-        }
-      } catch {
-        // Si falla la consulta, probamos fallback legacy o pedimos ingreso.
-      }
-      if (!vivo) return;
-      const legacy = leerAcceso()?.clave ?? null;
-      if (legacy) {
-        setAcceso({ tipo: 'clave_legacy', clave: legacy });
-      } else {
-        setAcceso({ tipo: 'sin_sesion' });
-      }
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de sesión desde el servidor
     void comprobar();
     return () => {
-      vivo = false;
+      abortRef.current?.abort();
     };
-  }, []);
+  }, [comprobar]);
 
   const manejarSesionExpirada = useCallback(() => {
     router.replace('/');
@@ -108,6 +116,17 @@ export function SedePagina() {
         </main>
       )}
 
+      {acceso.tipo === 'error' && (
+        <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-10">
+          <p role="alert" className="rounded-2xl border border-peligro bg-superficie-alta p-4 text-base text-texto">
+            No pudimos comprobar tu sesión. Revisá tu conexión y probá de nuevo.
+          </p>
+          <Boton variante="secundario" onClick={() => void comprobar()}>
+            Probar de nuevo
+          </Boton>
+        </main>
+      )}
+
       {acceso.tipo === 'sin_sesion' && (
         <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-10">
           <h1 className="font-titulo text-3xl text-texto">Ingresá con tu cuenta de sede</h1>
@@ -123,8 +142,6 @@ export function SedePagina() {
         </main>
       )}
 
-      {acceso.tipo === 'clave_legacy' && <SedePanel clave={acceso.clave} />}
-
       {acceso.tipo === 'autenticado' && (
         <>
           {acceso.eventos.length === 0 ? (
@@ -132,30 +149,33 @@ export function SedePagina() {
               <h1 className="font-titulo text-3xl text-texto">{acceso.sedeNombre}</h1>
               <p className="text-base text-texto-suave">Todavía no hay ningún evento abierto para reservar.</p>
             </main>
-          ) : (
-            <>
-              {acceso.eventos.length > 1 && (
-                <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-2 px-4 pt-4 lg:max-w-7xl">
-                  <span className="text-sm font-semibold uppercase tracking-wider text-texto-suave">Evento:</span>
-                  {acceso.eventos.map((ev) => (
-                    <Boton
-                      key={ev.id}
-                      variante={ev.id === (eventoId ?? acceso.eventos[0].id) ? 'primario' : 'secundario'}
-                      aria-pressed={ev.id === (eventoId ?? acceso.eventos[0].id)}
-                      onClick={() => setEventoId(ev.id)}
-                    >
-                      {ev.nombre}
-                    </Boton>
-                  ))}
-                </div>
-              )}
-              <SedePanel
-                key={eventoId ?? acceso.eventos[0].id}
-                eventoId={eventoId ?? acceso.eventos[0].id}
-                onSesionExpirada={manejarSesionExpirada}
-              />
-            </>
-          )}
+          ) : (() => {
+            const eventoActivoId = eventoId ?? acceso.eventos[0].id;
+            return (
+              <>
+                {acceso.eventos.length > 1 && (
+                  <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-2 px-4 pt-4 lg:max-w-7xl">
+                    <span className="text-sm font-semibold uppercase tracking-wider text-texto-suave">Evento:</span>
+                    {acceso.eventos.map((ev) => (
+                      <Boton
+                        key={ev.id}
+                        variante={ev.id === eventoActivoId ? 'primario' : 'secundario'}
+                        aria-pressed={ev.id === eventoActivoId}
+                        onClick={() => setEventoId(ev.id)}
+                      >
+                        {ev.nombre}
+                      </Boton>
+                    ))}
+                  </div>
+                )}
+                <SedePanel
+                  key={eventoActivoId}
+                  eventoId={eventoActivoId}
+                  onSesionExpirada={manejarSesionExpirada}
+                />
+              </>
+            );
+          })()}
         </>
       )}
     </>

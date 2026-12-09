@@ -1,17 +1,14 @@
--- Etapa 3 / Tarea 1: sectores, preferencias, claves de acceso por sede y private.apartado agrupado.
+-- Etapa 3 / Tarea 1: sectores y private.apartado agrupado.
 begin;
-select plan(33);
+select plan(28);
 
 -- ---------------------------------------------------------------------------
 -- Estructura
 -- ---------------------------------------------------------------------------
 select has_table('public', 'sector', 'existe public.sector');
-select has_table('public', 'preferencia', 'existe public.preferencia');
-select has_table('public', 'acceso_sede', 'existe public.acceso_sede');
 select has_column('public', 'sector', 'fila_desde', 'sector.fila_desde existe');
 select has_column('public', 'sector', 'fila_hasta', 'sector.fila_hasta existe');
 select has_column('public', 'sector', 'orden', 'sector.orden existe');
-select has_column('public', 'acceso_sede', 'clave', 'acceso_sede.clave existe');
 select has_column('public', 'evento', 'fecha_limite', 'evento.fecha_limite existe');
 select has_column('public', 'reserva', 'sector_id', 'reserva.sector_id existe');
 select has_column('public', 'pendiente', 'sector_id', 'pendiente.sector_id existe');
@@ -21,9 +18,7 @@ select has_function('private', 'apartado', array['uuid', 'text', 'uuid'], 'priva
 -- Permisos, RLS y realtime
 select ok(has_table_privilege('anon', 'public.sector', 'SELECT') and has_table_privilege('authenticated', 'public.sector', 'SELECT'), 'anon y authenticated leen sector');
 select ok(not (has_table_privilege('anon', 'public.sector', 'INSERT,UPDATE,DELETE') or has_table_privilege('authenticated', 'public.sector', 'INSERT,UPDATE,DELETE')), 'sector sin permisos de escritura');
-select ok(not (has_table_privilege('anon', 'public.preferencia', 'SELECT') or has_table_privilege('authenticated', 'public.preferencia', 'SELECT')), 'preferencia sin SELECT');
-select ok(not (has_table_privilege('anon', 'public.acceso_sede', 'SELECT') or has_table_privilege('authenticated', 'public.acceso_sede', 'SELECT')), 'acceso_sede sin SELECT');
-select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.sector'::regclass, 'public.preferencia'::regclass, 'public.acceso_sede'::regclass)), 'las tres tablas tienen RLS activada');
+select ok((select relrowsecurity from pg_class where oid = 'public.sector'::regclass), 'sector tiene RLS activada');
 select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'sector' and cmd = 'SELECT'), 2, 'sector: una policy de lectura por rol');
 select is((select relreplident from pg_class where oid = 'public.sector'::regclass), 'f', 'sector REPLICA IDENTITY FULL');
 select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sector'),

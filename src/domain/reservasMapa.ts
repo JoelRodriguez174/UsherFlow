@@ -69,7 +69,7 @@ export function resumenSesion(cantidades: Record<number, number>): {
   return { totalLugares, cantidadSectores };
 }
 
-/** Arma las filas que espera `guardar_reservas_sede` para una sesión, omitiendo sectores en 0. */
+/** Arma las filas que espera `guardar_reservas_sede_auth` para una sesión, omitiendo sectores en 0. */
 export function filasParaGuardar(
   sectores: SectorBasico[],
   sesionNombre: string,

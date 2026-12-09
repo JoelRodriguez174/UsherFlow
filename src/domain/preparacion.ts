@@ -98,11 +98,11 @@ function calcularSesiones(d: DatosPreparacion) {
 
 function calcularSedes(d: DatosPreparacion) {
   const avisos: string[] = [];
-  if (d.fechaLimite === null) avisos.push('No hay fecha límite de preferencias');
+  if (d.fechaLimite === null) avisos.push('No hay fecha límite de reservas');
   else {
     const limite = Date.parse(d.fechaLimite);
     for (const s of d.sesiones) {
-      if (limite > Date.parse(s.inicio_at)) avisos.push(`La fecha límite de preferencias es posterior al inicio de ${s.nombre}`);
+      if (limite > Date.parse(s.inicio_at)) avisos.push(`La fecha límite de reservas es posterior al inicio de ${s.nombre}`);
     }
   }
   for (const s of d.sedes) {

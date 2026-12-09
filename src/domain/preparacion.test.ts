@@ -17,7 +17,7 @@ function sector(id: number, seccion: Seccion, desde: number, hasta: number, capa
 }
 
 function sede(nombre: string, email: string | null = 'pastor@iglesia.org'): SedeServidor {
-  return { sede_id: nombre, nombre, clave_acceso: null, email_autorizado: email, cuenta_activa: false, preferencias: [] };
+  return { sede_id: nombre, nombre, email_autorizado: email, cuenta_activa: false };
 }
 
 type Sesion = DatosPreparacion['sesiones'][number];
@@ -240,7 +240,7 @@ describe('calcularPasos: avisos que no cambian completo', () => {
   it('fechaLimite null no rompe y avisa que falta', () => {
     const p = paso(completo({ fechaLimite: null }), 'sedes');
     expect(p.completo).toBe(true);
-    expect(p.avisos).toEqual(['No hay fecha límite de preferencias']);
+    expect(p.avisos).toEqual(['No hay fecha límite de reservas']);
   });
 
   it('sesión sin reservas', () => {

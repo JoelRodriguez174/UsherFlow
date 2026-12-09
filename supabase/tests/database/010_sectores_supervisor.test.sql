@@ -1,10 +1,9 @@
--- Etapa 3 / Tarea 2: RPC de Supervisor para sectores, fecha límite, acceso por sede y mapa.
+-- Etapa 3 / Tarea 2: RPC de Supervisor para sectores, fecha límite y mapa.
 begin;
-select plan(71);
+select plan(54);
 
 select has_function('public', 'guardar_sectores', array['text', 'jsonb'], 'existe guardar_sectores');
 select has_function('public', 'guardar_fecha_limite', array['text', 'timestamptz'], 'existe guardar_fecha_limite');
-select has_function('public', 'generar_acceso_sede', array['text', 'uuid', 'boolean'], 'existe generar_acceso_sede');
 select has_function('public', 'obtener_mapa_supervisor', array['text'], 'existe obtener_mapa_supervisor');
 
 create function pg_temp.nlocks(p_evento uuid, p_seccion text)
@@ -102,23 +101,13 @@ select is(pg_temp.sec('[{"seccion":"centro","nombre":"A","fila_desde":1,"fila_ha
 select is((select count(*)::int from public.sector where evento_id = (select ea from _k)), 2, 'los rechazos no cambiaron nada');
 
 -- ---------------------------------------------------------------------------
--- Preferencias: reemplazar sectores las borra en cascada
+-- Reemplazo de sectores y aislamiento entre eventos
 -- ---------------------------------------------------------------------------
 select pg_temp.sec('[{"seccion":"centro","nombre":"C1","fila_desde":1,"fila_hasta":3},{"seccion":"centro","nombre":"C2","fila_desde":4,"fila_hasta":9}]');
-insert into public.preferencia (sede_id, sector_id)
-  select (select catan from _s), id from public.sector where evento_id = (select ea from _k) and nombre = 'C1';
-insert into public.preferencia (sede_id, sector_id)
-  select (select lomas from _s), id from public.sector where evento_id = (select ea from _k);
 select is((select r->'sedes' from (select public.obtener_mapa_supervisor((select sa from _k)) r) z
             ) @> jsonb_build_array(jsonb_build_object('sede_id', (select catan from _s))), true, 'el mapa lista la sede Catán');
-select is((select jsonb_array_length(e->'preferencias') from jsonb_array_elements(public.obtener_mapa_supervisor((select sa from _k))->'sedes') e
-            where e->>'sede_id' = (select catan::text from _s)), 1, 'Catán prefiere 1 sector');
-select is((select jsonb_array_length(e->'preferencias') from jsonb_array_elements(public.obtener_mapa_supervisor((select sa from _k))->'sedes') e
-            where e->>'sede_id' = (select lomas::text from _s)), 2, 'Lomas prefiere 2 sectores');
 
 select pg_temp.sec('[{"seccion":"centro","nombre":"N1","fila_desde":1,"fila_hasta":9}]');
-select is((select count(*)::int from public.preferencia where sede_id in ((select catan from _s), (select lomas from _s))), 0,
-  'reemplazar sectores borra las preferencias en cascada');
 select is((select count(*)::int from public.sector where evento_id = (select ea from _k)), 1, 'quedó sólo el sector nuevo');
 select is((select count(*)::int from public.sector where evento_id = (select eb from _k)), 0, 'no tocó los sectores de otro evento');
 
@@ -135,12 +124,10 @@ select is((select count(*)::int from public.reserva where sede_id = (select loma
 insert into public.reserva (sesion_id, sede_id, seccion, cantidad, sector_id)
   select (select id from public.sesion where nombre = 'Sábado T10'), (select catan from _s), 'centro', 6, id
     from public.sector where evento_id = (select ea from _k);
-insert into public.preferencia (sede_id, sector_id) select (select catan from _s), id from public.sector where evento_id = (select ea from _k);
 
 insert into _x select 'asig', pg_temp.sec('[{"seccion":"centro","nombre":"Z1","fila_desde":1,"fila_hasta":9}]');
 select is((select r->>'error' from _x where n = 'asig'), 'SECTORES_CON_ASIGNACIONES', 'con reservas por sector: SECTORES_CON_ASIGNACIONES');
 select is((select nombre from public.sector where evento_id = (select ea from _k)), 'N1', 'no cambió los sectores');
-select is((select count(*)::int from public.preferencia where sede_id = (select catan from _s)), 1, 'ni las preferencias');
 select is(pg_temp.sec('[{"seccion":"centro","nombre":"Z1","fila_desde":1,"fila_hasta":8}]')->>'error', 'SECTORES_INVALIDOS',
   'la validación va antes que el chequeo de asignaciones');
 
@@ -162,27 +149,8 @@ select is((select fecha_limite from public.evento where id = (select ea from _k)
 select is(public.obtener_mapa_supervisor((select sa from _k))->'fecha_limite', 'null'::jsonb, 'el mapa devuelve fecha_limite null');
 select is((select fecha_limite from public.evento where id = (select eb from _k)), null, 'no tocó otro evento');
 
--- ---------------------------------------------------------------------------
--- generar_acceso_sede
--- ---------------------------------------------------------------------------
-insert into _x select 'a1', public.generar_acceso_sede((select sa from _k), (select catan from _s));
-select ok((select (r->>'success')::boolean and length(r->>'clave') = 64 from _x where n = 'a1'), 'crea una clave de 64 caracteres');
-select is((select clave from public.acceso_sede where evento_id = (select ea from _k) and sede_id = (select catan from _s)),
-  (select r->>'clave' from _x where n = 'a1'), 'la clave quedó guardada');
-select is(public.generar_acceso_sede((select sa from _k), (select catan from _s))->>'clave', (select r->>'clave' from _x where n = 'a1'),
-  'repetir devuelve la misma clave');
-insert into _x select 'a2', public.generar_acceso_sede((select sa from _k), (select catan from _s), true);
-select isnt((select r->>'clave' from _x where n = 'a2'), (select r->>'clave' from _x where n = 'a1'), 'rotar da una clave nueva');
-select is((select count(*)::int from public.acceso_sede where clave = (select r->>'clave' from _x where n = 'a1')), 0, 'la clave vieja deja de servir');
-select is((select count(*)::int from public.acceso_sede where evento_id = (select ea from _k)), 1, 'sigue habiendo una sola fila por sede');
-select is(public.generar_acceso_sede((select sa from _k), gen_random_uuid())->>'error', 'SEDE_INVALIDA', 'sede inexistente: SEDE_INVALIDA');
-select is(public.generar_acceso_sede((select sa from _k), null)->>'error', 'SEDE_INVALIDA', 'sede null: SEDE_INVALIDA');
-select is((select e->>'clave_acceso' from jsonb_array_elements(public.obtener_mapa_supervisor((select sa from _k))->'sedes') e
-            where e->>'sede_id' = (select catan::text from _s)), (select r->>'clave' from _x where n = 'a2'), 'el mapa trae la clave de la sede');
-select is((select e->'clave_acceso' from jsonb_array_elements(public.obtener_mapa_supervisor((select sa from _k))->'sedes') e
-            where e->>'sede_id' = (select lomas::text from _s)), 'null'::jsonb, 'sin clave: clave_acceso null');
-select is((select count(*)::int from public.registro where evento_id = (select ea from _k) and tipo in ('guardar_sectores', 'fecha_limite', 'acceso_sede')),
-  11, 'se registraron los cambios (sectores, fecha límite, acceso)');
+select is((select count(*)::int from public.registro where evento_id = (select ea from _k) and tipo in ('guardar_sectores', 'fecha_limite')),
+  9, 'se registraron los cambios (sectores y fecha límite)');
 
 -- ---------------------------------------------------------------------------
 -- Locks: sólo guardar_sectores toma los tres (evento nuevo, sin locks previos en la transacción)
@@ -198,13 +166,10 @@ select public.obtener_mapa_supervisor((select sc from _kc));
 insert into _n select 'mapa', pg_temp.nl((select ec from _kc));
 select public.guardar_fecha_limite((select sc from _kc), now());
 insert into _n select 'fecha', pg_temp.nl((select ec from _kc));
-select public.generar_acceso_sede((select sc from _kc), (select catan from _s));
-insert into _n select 'acceso', pg_temp.nl((select ec from _kc));
 select public.guardar_sectores((select sc from _kc), '[]'::jsonb);
 insert into _n select 'sectores', pg_temp.nl((select ec from _kc));
 select is((select v from _n where k = 'mapa'), (select v from _n where k = 'base'), 'obtener_mapa_supervisor no toma locks');
 select is((select v from _n where k = 'fecha'), (select v from _n where k = 'base'), 'guardar_fecha_limite no toma locks');
-select is((select v from _n where k = 'acceso'), (select v from _n where k = 'base'), 'generar_acceso_sede no toma locks');
 select is((select v from _n where k = 'sectores') - (select v from _n where k = 'base'), 3, 'guardar_sectores toma los tres locks de sección');
 
 -- ---------------------------------------------------------------------------
@@ -212,7 +177,6 @@ select is((select v from _n where k = 'sectores') - (select v from _n where k = 
 -- ---------------------------------------------------------------------------
 select throws_ok(format($f$select public.guardar_sectores(%L, '[]'::jsonb)$f$, (select ka from _k)), null, 'CLAVE_INVALIDA', 'guardar_sectores: ujier -> CLAVE_INVALIDA');
 select throws_ok(format($f$select public.guardar_fecha_limite(%L, null)$f$, (select ka from _k)), null, 'CLAVE_INVALIDA', 'guardar_fecha_limite: ujier -> CLAVE_INVALIDA');
-select throws_ok(format($f$select public.generar_acceso_sede(%L, gen_random_uuid())$f$, (select ka from _k)), null, 'CLAVE_INVALIDA', 'generar_acceso_sede: ujier -> CLAVE_INVALIDA');
 select throws_ok(format($f$select public.obtener_mapa_supervisor(%L)$f$, (select ka from _k)), null, 'CLAVE_INVALIDA', 'obtener_mapa_supervisor: ujier -> CLAVE_INVALIDA');
 
 select * from finish();
