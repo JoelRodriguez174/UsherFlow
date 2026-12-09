@@ -23,14 +23,13 @@ Los pastores de sede y el supervisor asignan reservas por zonas del salón (ej. 
 - `public.sector(id bigint PK, evento_id uuid, seccion, nombre, fila_desde > 0, fila_hasta >= fila_desde, orden default 0)`, `unique(evento_id, seccion, nombre)`.
 - Capacidad calculada: `private.capacidad_sector(p_sector)` suma `tramo.capacidad` donde `tipo = 'publico'` en el rango `fila_desde..fila_hasta`.
 - Protección referencial: `reserva.sector_id` tiene `on delete restrict` — `guardar_sectores` bloquea cambios destructivos si ya hay reservas asignadas (`SECTORES_CON_ASIGNACIONES`).
-- Conserva [Preferencias](../reservas/preferencia.md) (`leftover`) solo en sectores cuyo rango no cambia (`20261026000600`).
 - Realtime: `replica identity full` + `SELECT` abierto.
 
-Citations: `supabase/migrations/20261026000100_sectores.sql:10`, `supabase/migrations/20261026000100_sectores.sql:70`, `supabase/migrations/20261026000600_sectores_conservar_preferencias.sql:5`, `src/domain/sedes.ts:27`, `src/domain/preparacion.ts:60`
+Citations: `supabase/migrations/20261026000100_sectores.sql:10`, `supabase/migrations/20261026000100_sectores.sql:70`, `supabase/migrations/20261209000100_limpiar_legacy_sede_y_preferencias.sql:10`, `src/domain/sedes.ts:27`, `src/domain/preparacion.ts:60`
 
 ## Connected to
 
-- **owns:** ninguno (referenciado por [Reserva](../reservas/reserva.md), [Pendiente](pendiente.md) y [Preferencia](../reservas/preferencia.md))
+- **owns:** ninguno (referenciado por [Reserva](../reservas/reserva.md) y [Pendiente](pendiente.md))
 - **owned-by:** [Evento](evento.md)
 - **joins:** [Fila](fila.md) (por rango `numero between fila_desde and fila_hasta`)
 - **looks-like-but-is-not:** `Seccion` (`'izquierda' | 'centro' | 'derecha'`, un tercio fijo del salón)
@@ -51,5 +50,5 @@ Citations: `supabase/migrations/20261026000100_sectores.sql:10`, `supabase/migra
 ## See
 
 - Source: [20261026000100_sectores.sql](../../../../supabase/migrations/20261026000100_sectores.sql)
-- Source: [20261026000600_sectores_conservar_preferencias.sql](../../../../supabase/migrations/20261026000600_sectores_conservar_preferencias.sql)
+- Source: [20261209000100_limpiar_legacy_sede_y_preferencias.sql](../../../../supabase/migrations/20261209000100_limpiar_legacy_sede_y_preferencias.sql)
 - Source: [sedes.ts](../../../../src/domain/sedes.ts)

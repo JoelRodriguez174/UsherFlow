@@ -23,7 +23,7 @@ Permite apartar cupo en tramos *públicos* sin bloquear filas fijas y liberarlo 
 - `public.reserva(id bigint PK, sesion_id uuid FK cascade, sede_id uuid FK, seccion, cantidad > 0, sector_id bigint FK restrict)`, `unique nulls not distinct (sesion_id, sede_id, seccion, sector_id)`.
 - Sin `SELECT` para `anon`/`authenticated`; trigger `reserva_avisa_cambio` (`after insert/update/delete for each statement`) ejecuta `update public.sesion set inicio_at = inicio_at where true`.
 - Cálculo de apartado (`private.apartado` y `src/domain/sedes.ts:61`): suma por `(sede, sección, sesión)` y resta una sola vez los pendientes `pendiente`/`sentado` de esa sede; devuelve `0` desde `libera_at`.
-- Escritura centralizada en `private.importar_reservas_core`, invocada por `importar_reservas` (Supervisor), `guardar_reservas_sede_auth` (Pastor 2FA) y `guardar_reservas_sede` (`leftover`).
+- Escritura centralizada en `private.importar_reservas_core`, invocada por `importar_reservas` (Supervisor) y `guardar_reservas_sede_auth` (Pastor 2FA).
 
 Citations: `supabase/migrations/20261023000100_sedes.sql:28`, `supabase/migrations/20261026000100_sectores.sql:40`, `supabase/migrations/20261026000100_sectores.sql:91`, `supabase/migrations/20261026000800_reserva_privada.sql:3`, `supabase/migrations/20261027000100_reservas_pastor.sql:11`, `supabase/migrations/20261030000100_aviso_reserva_con_where.sql:4`, `src/domain/sedes.ts:11`, `src/domain/reservasMapa.ts:73`
 

@@ -25,7 +25,7 @@ UsherFlow es una app web mobile-first, en tiempo real, para el equipo de ujieres
 
 **Acceso:**
 - **Puerta, Sección y Supervisor:** sin cuenta; se entra por enlace o QR con clave secreta (`/entrar?k=<clave>&rol=...`, o `/acceso-supervisor`); la clave se guarda en `sessionStorage` y viaja como parámetro de cada RPC.
-- **Pastor de sede (`/sede`, `/sede/ingresar`):** cuenta por email autorizado en lista blanca (`public.sede_pastor`) con contraseña + OTP 2FA (`private.pastor_sesion_2fa`) sobre Supabase Auth vía `/api/sede/*`. Se mantiene el fallback `clave_legacy` (`acceso_sede`) solo por compatibilidad.
+- **Pastor de sede (`/sede`, `/sede/ingresar`):** cuenta por email autorizado en lista blanca (`public.sede_pastor`) con contraseña + OTP 2FA (`private.pastor_sesion_2fa`) sobre Supabase Auth vía `/api/sede/*`.
 
 ### Conceptos del dominio
 
@@ -72,8 +72,8 @@ src/
   config/         plantilla.ts
   utils/          Sonidos de feedback.
 supabase/
-  migrations/     25 migraciones en orden (base, salón, flujo, supervisor, sedes, reservas, sectores, auth pastores 2FA, hardening...).
-  tests/database/ 21 tests pgTAP cubriendo migraciones y reglas críticas.
+  migrations/     26 migraciones en orden (base, salón, flujo, supervisor, sedes, reservas, sectores, auth pastores 2FA, hardening, limpieza legacy).
+  tests/database/ 20 tests pgTAP cubriendo migraciones y reglas críticas.
 docs/
   map/            System Map ICM (AGENTS.md, objects/, processes/, effects/, _tools/).
   superpowers/    specs/ (diseños aprobados) y plans/ (planes de implementación por etapa).
@@ -88,7 +88,7 @@ docs/
 5. **Las fechas usan `src/lib/fechas.ts`** (zona horaria de Argentina).
 6. **No se agregan dependencias de UI** (ni HeroUI ni shadcn): el proyecto tiene sus propias primitivas en `components/ui/`.
 
-**Tablas:** `evento`, `acceso`, `acceso_sede` (`leftover`), `sede_pastor`, `private.pastor_sesion_2fa`, `sector`, `fila`, `tramo`, `pendiente`, `registro`, `sede`, `sesion`, `reserva`, `preferencia` (`leftover`).
+**Tablas:** `evento`, `acceso`, `sede_pastor`, `private.pastor_sesion_2fa`, `sector`, `fila`, `tramo`, `pendiente`, `registro`, `sede`, `sesion`, `reserva`.
 
 ---
 
@@ -113,25 +113,12 @@ El proyecto se construyó con Claude Code y el plugin **Superpowers**, con este 
 5. **Verificación antes de decir "listo"**: `npm run lint` (0 errores, 0 warnings), `npm test`, `npm run test:db` y `npm run build`.
 6. **Commits** en español con prefijo convencional (`feat:`, `fix:`, `refactor:`, `test:`).
 
-### 5.1 Flujo de trabajo con subagentes (3 niveles)
+### 5.1 Trabajo con ICM y revisiones
 
-Para evitar sesgo de confirmación, tests flojos o roturas por sobrecontexto, aplicar uno de estos 3 niveles según el riesgo del cambio:
+- **ICM como flujo principal:** antes de editar código no trivial, consultar [docs/map/AGENTS.md](docs/map/AGENTS.md) (`effects/CONTEXT.md` + 1–3 tarjetas) para conocer el radio de impacto sin cargar todo el repo; usar [docs/release/AGENTS.md](docs/release/AGENTS.md) para releases o cambios críticos (SQL/RLS, auth/2FA, pre-producción).
+- **Push/merge:** nunca hacer `git push` a `main`, mergear ni usar `--no-verify` sin aprobación explícita del usuario.
 
-- **Nivel 1 · Directo (solo Programador):** retoques chicos de UI, copy, estilos o 1 archivo simple sin lógica crítica. Editar → `lint` + tests del archivo.
-- **Nivel 2 · Día a día (Programador + 1 Revisor CR/QA en frío):** features normales, cambios en 2–5 archivos, lógica de componentes o dominio. Al terminar, lanzar 1 subagente read-only en contexto limpio y mostrar los hallazgos (`Crítico / Importante`) al usuario para que decida qué corregir.
-- **Nivel 3 · Crítico / Pre-producción (Programador + Code Reviewer + QA en paralelo):** auth/seguridad, migraciones SQL/RLS, refactors grandes o antes de pasar a producción. Lanzar ambos subagentes read-only en paralelo en contexto limpio (uno enfocado en código/seguridad/contratos y otro en tests flojos y casos borde) y esperar el OK del usuario antes de aplicar los fixes.
-
-**Regla:** los revisores nunca editan archivos ni entran en loops automáticos con el programador; siempre reportan primero al usuario. En Nivel 2 y Nivel 3, **nunca hacer `git push` a `main` ni mergear** sin haber pasado primero por la revisión en contexto limpio y tener la aprobación explícita del usuario (y nunca usar `--no-verify`).
-
-**Documentos vigentes, en orden de lectura:**
-- `docs/superpowers/specs/2026-10-22-usherflow-rediseno-y-reservas-design.md`: diseño base (Etapas 1 y 2).
-- `docs/superpowers/specs/2026-10-22-usherflow-etapa-2-design.md`
-- `docs/superpowers/specs/2026-10-25-usherflow-mapa-preferencias-design.md`
-- `docs/superpowers/specs/2026-10-26-usherflow-supervisor-rutas-design.md`: Supervisor por pasos.
-- `docs/superpowers/specs/2026-11-21-sede-mapa-reservas-design.md`: reservas del pastor desde el mapa.
-- `docs/superpowers/specs/2026-11-25-cuentas-pastores-sede-design.md`: cuentas de pastores con 2FA.
-- Los planes correspondientes, en `docs/superpowers/plans/`.
-- `PLAN.md` es el plan original y quedó **superado**; no lo tomes como referencia.
+**Historial de diseños y planes:** ver el catálogo con estados de vigencia en [docs/superpowers/CONTEXT.md](docs/superpowers/CONTEXT.md). El plan original quedó archivado en `docs/_archive/PLAN.md` (superado).
 
 ---
 
@@ -200,6 +187,6 @@ npm run build
 
 ## 9. Estado y pendientes
 
-- Etapa 1 (Puerta/Sección), Etapa 2 (reservas por sede), mapa de preferencias y Supervisor por pasos: **construidos**. Falta la prueba manual en celular de la Etapa 2.
+- Etapa 1 (Puerta/Sección), Etapa 2 (reservas por sede), mapa de sectores, cuentas 2FA de pastores y Supervisor por pasos: **construidos**. Falta la prueba manual en celular de la Etapa 2.
 - Pendiente con el equipo: sesión del jueves, tiempos de liberación y topes de reservas.
 - Pendiente: cargar la plantilla real del salón y reemplazar el logo por uno de alta resolución.

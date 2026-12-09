@@ -8,12 +8,11 @@ Catálogo de entrada antes de editar: *"si vas a cambiar X, abrí estas tarjetas
 |---|---|---|
 | Regla de cupo, fragmentación o sugerencia de fila | [Fila](../objects/salon/fila.md), [Tramo](../objects/salon/tramo.md), [Puerta a Sección](../processes/puerta-a-seccion.md) | `public.reserva`, `/api/sede/*` |
 | Flujo de mandar/sentar/cancelar un grupo o Realtime | [Pendiente](../objects/salon/pendiente.md), [Estado del salón](../objects/salon/estado-salon.md), [Puerta a Sección](../processes/puerta-a-seccion.md) | Escrituras del Supervisor (`useRpcSupervisor`) y `/api/sede/*` *(ojo: Supervisor sí lee `SalonProvider`)* |
-| Plantilla del salón o rangos de sectores | [Sector](../objects/salon/sector.md), [Fila](../objects/salon/fila.md), [Preferencia](../objects/reservas/preferencia.md), [Preparación del Supervisor](../processes/preparacion-supervisor.md) | `sugerirUbicacion` (`src/domain/sugerencia.ts`) |
+| Plantilla del salón o rangos de sectores | [Sector](../objects/salon/sector.md), [Fila](../objects/salon/fila.md), [Preparación del Supervisor](../processes/preparacion-supervisor.md) | `sugerirUbicacion` (`src/domain/sugerencia.ts`) |
 | Sesiones ("Eventos" en UI), `fin_at` o `liberacion_min` | [Sesión](../objects/reservas/sesion.md), [Evento](../objects/salon/evento.md), [Apartado y liberación](../processes/liberacion-reservas.md) | `public.fila`, `public.tramo` |
 | Reservas por sede o importación Excel/CSV | [Reserva](../objects/reservas/reserva.md), [Sede](../objects/reservas/sede.md), [Apartado y liberación](../processes/liberacion-reservas.md) | Tramos `tipo = 'reservado'` (son fijos) |
 | Login de pastores, OTP 2FA o emails autorizados | [Cuenta de pastor (2FA)](../objects/acceso/sede-pastor.md), [Autenticación de pastor](../processes/auth-pastor-sede.md) | [Acceso (claves de evento)](../objects/acceso/acceso.md), `/puerta`, `/seccion/*` |
 | Claves de ujieres/supervisor o pantalla QR | [Acceso (claves de evento)](../objects/acceso/acceso.md), [Preparación del Supervisor](../processes/preparacion-supervisor.md) | [Cuenta de pastor (2FA)](../objects/acceso/sede-pastor.md) |
-| Limpiar código legacy de `/sede` (`clave_legacy` / `preferencia`) | [Acceso Sede (legacy)](../objects/acceso/acceso-sede.md), [Preferencia](../objects/reservas/preferencia.md) | Flujo 2FA (`sede_pastor`) ni operación Puerta/Sección |
 | Pasos, bloqueos o avisos del Supervisor | [Preparación del Supervisor](../processes/preparacion-supervisor.md), [Evento](../objects/salon/evento.md), [Estado del salón](../objects/salon/estado-salon.md) | Mutaciones en vivo (`mandar`/`sentar`/`pendiente`) y `/api/sede/*` |
 
 ## Consumidores externos al árbol (caminata inversa)

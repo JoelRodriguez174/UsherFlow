@@ -12,3 +12,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Contexto del proyecto, metodología y comandos: [GEMINI.md](GEMINI.md)
 - Mapa del sistema ICM (objetos, procesos e índice de impacto `Hits / Does not hit`): [docs/map/AGENTS.md](docs/map/AGENTS.md)
+- Registro histórico de conferencias (Record Library): [docs/conferencias/CONTEXT.md](docs/conferencias/CONTEXT.md)
+- Pipeline de release pre-producción (etapas `01_` a `03_` con checks): [docs/release/AGENTS.md](docs/release/AGENTS.md)

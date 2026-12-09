@@ -22,15 +22,15 @@ Aísla toda la operación por `evento_id` para soportar múltiples conferencias 
 
 - `public.evento(id uuid PK, nombre text, creado_en, liberacion_min int [0..180, default 20], fecha_limite timestamptz)`.
 - RLS activada sin policies; solo `crear_evento` (rol `service_role`) crea eventos y su fila hermana en `public.acceso`.
-- Borrar un evento borra en cascada `sesion`, `acceso`, `acceso_sede`, `fila`, `sector`, `pendiente` y `registro` (pero **no** `public.sede`, que es global).
+- Borrar un evento borra en cascada `sesion`, `acceso`, `fila`, `sector`, `pendiente` y `registro` (pero **no** `public.sede`, que es global).
 
 Citations: `supabase/migrations/20261022000100_base.sql:35`, `supabase/migrations/20261022000100_base.sql:114`, `supabase/migrations/20261023000100_sedes.sql:18`, `supabase/migrations/20261026000100_sectores.sql:37`
 
 ## Connected to
 
-- **owns:** [Fila](fila.md), [Sector](sector.md), [Pendiente](pendiente.md), [Registro](registro.md), [Sesión](../reservas/sesion.md), [Acceso](../acceso/acceso.md), [Acceso Sede](../acceso/acceso-sede.md)
+- **owns:** [Fila](fila.md), [Sector](sector.md), [Pendiente](pendiente.md), [Registro](registro.md), [Sesión](../reservas/sesion.md), [Acceso](../acceso/acceso.md)
 - **owned-by:** ninguno (raíz de aislamiento)
-- **joins:** [Sede](../reservas/sede.md) (indirecto vía [Reserva](../reservas/reserva.md) y [Acceso Sede](../acceso/acceso-sede.md))
+- **joins:** [Sede](../reservas/sede.md) (indirecto vía [Reserva](../reservas/reserva.md))
 - **looks-like-but-is-not:** [Sesión](../reservas/sesion.md) (la UI del Supervisor llama "Eventos" a las sesiones)
 
 ## If you change this

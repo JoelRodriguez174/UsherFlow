@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:db": "supabase test db"
+    "test:db": "supabase test db",
+    "map:index": "python -I docs/map/_tools/index.py objects/salon objects/reservas objects/acceso processes",
+    "map:check": "python -I docs/map/_tools/links.py",
+    "map:viz": "python -I docs/map/_tools/links.py --graph docs/map/graph.jsonl && python -I docs/map/_tools/viz.py docs/map/graph.jsonl -o docs/map/viz.html"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -29,7 +29,7 @@ Citations: `supabase/migrations/20261022000100_base.sql:49`, `supabase/migration
 
 ## Connected to
 
-- **owns:** [Cuenta de pastor](../acceso/sede-pastor.md) (1:0..1, `on delete cascade`), [Acceso Sede](../acceso/acceso-sede.md), [Preferencia](preferencia.md)
+- **owns:** [Cuenta de pastor](../acceso/sede-pastor.md) (1:0..1, `on delete cascade`)
 - **owned-by:** ninguno (catálogo global)
 - **joins:** [Reserva](reserva.md), [Pendiente](../salon/pendiente.md)
 - **looks-like-but-is-not:** [Sector](../salon/sector.md) (una sede es una delegación visitante; un sector es una zona física de filas)

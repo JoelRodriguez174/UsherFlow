@@ -11,3 +11,4 @@ supabase/.temp
 supabase/.branches
 docs/map/viz.html
 docs/map/graph.jsonl
+docs/release/stages/*/output/*.md

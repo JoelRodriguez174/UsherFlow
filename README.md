@@ -64,6 +64,6 @@ Devuelve las dos claves del evento (`clave_ujier` y `clave_supervisor`). Despué
 
 ## Documentación
 
-- Diseño vigente: `docs/superpowers/specs/2026-10-22-usherflow-rediseno-y-reservas-design.md`
-- Plan de la Etapa 1: `docs/superpowers/plans/2026-10-22-usherflow-etapa-1.md`
-- `PLAN.md` es el plan original, superado.
+- Mapa vivo del sistema (objetos, procesos e impacto): [docs/map/AGENTS.md](docs/map/AGENTS.md)
+- Historial de diseños (`specs/`) y planes ejecutados (`plans/`): [docs/superpowers/CONTEXT.md](docs/superpowers/CONTEXT.md)
+- Plan original archivado (superado): `docs/_archive/PLAN.md`

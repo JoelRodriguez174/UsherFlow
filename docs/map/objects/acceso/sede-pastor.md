@@ -33,7 +33,7 @@ Citations: `supabase/migrations/20261125000100_sede_pastor.sql:12`, `supabase/mi
 - **owns:** ninguno (vinculado 1:1 con [Sede](../reservas/sede.md) y `auth.users`)
 - **owned-by:** [Sede](../reservas/sede.md) (`on delete cascade`)
 - **joins:** `auth.users` (Supabase Auth), [Reserva](../reservas/reserva.md) (vía RPCs `*_auth`)
-- **looks-like-but-is-not:** [Acceso Sede](acceso-sede.md) (clave legacy por enlace sin cuenta) ni [Acceso](acceso.md) (claves de ujieres/supervisor)
+- **looks-like-but-is-not:** [Acceso](acceso.md) (claves secretas de ujieres/supervisor por evento, sin cuentas)
 
 ## If you change this
 

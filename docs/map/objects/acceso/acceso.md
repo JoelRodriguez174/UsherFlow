@@ -25,7 +25,7 @@ En conferencia los ujieres rotan teléfonos y necesitan entrar en 2 segundos esc
 - `private.evento_de_clave(p_clave, p_supervisor)`: lanza `CLAVE_INVALIDA`, traducida a `ClaveInvalidaError` en `src/lib/rpc.ts:46` (la UI deja de reintentar y pide un QR nuevo).
 - `src/lib/acceso.ts` guarda `{ clave, rol }` en `sessionStorage` bajo `usherflow.acceso`; `/entrar` usa `router.replace` para no dejar la clave en el historial.
 
-Citations: `supabase/migrations/20261022000100_base.sql:55`, `supabase/migrations/20261022000100_base.sql:77`, `supabase/migrations/20261022000500_supervisor.sql:48`, `supabase/migrations/20261022000500_supervisor.sql:84`, `src/lib/acceso.ts:12`, `src/app/entrar/EntrarContenido.tsx:30`, `src/lib/rpc.ts:6`
+Citations: `supabase/migrations/20261022000100_base.sql:55`, `supabase/migrations/20261022000100_base.sql:77`, `supabase/migrations/20261022000500_supervisor.sql:48`, `supabase/migrations/20261022000500_supervisor.sql:84`, `src/lib/acceso.ts:12`, `src/app/entrar/EntrarContenido.tsx:29`, `src/lib/rpc.ts:6`
 
 ## Connected to
 
