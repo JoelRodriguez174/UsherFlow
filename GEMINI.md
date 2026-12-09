@@ -4,6 +4,8 @@ Este documento te da contexto para trabajar en este repositorio. Leelo entero an
 
 **Idioma:** el código, la UI, los commits y la documentación están en español rioplatense (voseo). Mantenelo así.
 
+**Mapa del sistema (ICM):** antes de editar o rastrear impacto, abrí [docs/map/AGENTS.md](docs/map/AGENTS.md) (objetos, procesos e índice `Hits / Does not hit` verificados contra el código).
+
 ---
 
 ## 1. Qué es
@@ -21,7 +23,9 @@ UsherFlow es una app web mobile-first, en tiempo real, para el equipo de ujieres
 | Supervisor | `/supervisor/*` | Prepara el evento antes del servicio, en pasos: Salón → Sesiones → Sedes → Reservas → QR → Revisión. |
 | Pastor de sede | `/sede` | Carga las reservas de **su** sede dentro de su cupo y ve solo lo suyo. |
 
-**Acceso:** nadie tiene cuenta. Se entra por enlace o QR con una clave secreta (`/entrar?k=<clave>&rol=...`); la clave se guarda en el cliente y viaja como parámetro de cada RPC. No se usa Supabase Auth.
+**Acceso:**
+- **Puerta, Sección y Supervisor:** sin cuenta; se entra por enlace o QR con clave secreta (`/entrar?k=<clave>&rol=...`, o `/acceso-supervisor`); la clave se guarda en `sessionStorage` y viaja como parámetro de cada RPC.
+- **Pastor de sede (`/sede`, `/sede/ingresar`):** cuenta por email autorizado en lista blanca (`public.sede_pastor`) con contraseña + OTP 2FA (`private.pastor_sesion_2fa`) sobre Supabase Auth vía `/api/sede/*`. Se mantiene el fallback `clave_legacy` (`acceso_sede`) solo por compatibilidad.
 
 ### Conceptos del dominio
 
@@ -29,7 +33,7 @@ UsherFlow es una app web mobile-first, en tiempo real, para el equipo de ujieres
 - **Pendiente:** un grupo mandado por la Puerta deja sus lugares apartados hasta que la Sección lo confirma. A los ~3 min sin confirmar se marca en ámbar.
 - **Fragmentación:** "Se levantó alguien" en una fila con 4 o más ocupados la marca `fragmentada` y deja de ofrecerse a grupos de 2 o más hasta que el ujier toque "Juntos". "Corregir conteo" no fragmenta.
 - **Plantilla:** secciones, filas, tramos y reservas fijas (`src/config/plantilla.ts` todavía es un ejemplo).
-- **Etapa 2, reservas por sede:** la unidad es `sede + sector + cantidad + sesión`, sin nombres de personas. Hay cupo por sede, tope por sector, sesiones (jue a dom, mañana y tarde) y liberación automática de los lugares reservados que no se usan.
+- **Etapa 2, reservas por sede:** la unidad es `sede + sector + cantidad + sesión`, sin nombres de personas. Hay tope por capacidad pública de sector/sección, sesiones (jue a dom, mañana y tarde) y liberación automática de los lugares reservados que no se usan.
 
 **Anti-objetivos** (cuentan como fracaso aunque "funcione"): que la app imponga la fila; que muestre libre algo ocupado; que la hora pico exija muchos toques por grupo.
 
@@ -68,21 +72,23 @@ src/
   config/         plantilla.ts
   utils/          Sonidos de feedback.
 supabase/
-  migrations/     19 migraciones en orden (base, salón, flujo, supervisor, sedes, reservas, sectores...).
-  tests/database/ Un test pgTAP por migración (001_… a 017_…).
-docs/superpowers/ specs/ (diseños aprobados) y plans/ (planes de implementación por etapa).
+  migrations/     25 migraciones en orden (base, salón, flujo, supervisor, sedes, reservas, sectores, auth pastores 2FA, hardening...).
+  tests/database/ 21 tests pgTAP cubriendo migraciones y reglas críticas.
+docs/
+  map/            System Map ICM (AGENTS.md, objects/, processes/, effects/, _tools/).
+  superpowers/    specs/ (diseños aprobados) y plans/ (planes de implementación por etapa).
 ```
 
 **Reglas de la arquitectura:**
 
-1. **Toda escritura pasa por una RPC `plpgsql`** que valida la clave y aplica las reglas en el servidor (`mandar_grupo`, `sentar_pendiente`, `se_levanto`, `corregir_conteo`, `guardar_sectores`, `importar_reservas`, etc.). El cliente no escribe tablas directo. La concurrencia (dos Puertas mandando al mismo tiempo) se resuelve en la base, no en el cliente.
+1. **Toda escritura pasa por una RPC `plpgsql`** que valida la clave (ujier/supervisor) o el JWT + sesión 2FA (pastor de sede vía `/api/sede/*`) y aplica las reglas en el servidor (`mandar_grupo`, `sentar_pendiente`, `se_levanto`, `corregir_conteo`, `guardar_sectores`, `importar_reservas`, `guardar_reservas_sede_auth`, etc.). El cliente no escribe tablas directo. La concurrencia (dos Puertas mandando al mismo tiempo) se resuelve en la base, no en el cliente.
 2. **Las lecturas** se hacen por RPC (`obtener_estado_salon`, `obtener_reservas`, ...) y se refrescan con Realtime.
 3. **La lógica de dominio va en `src/domain/`**, pura y con su test al lado (`*.test.ts`). Los componentes la consumen y no la duplican.
 4. **Las llamadas RPC usan `src/lib/rpc.ts`** (timeout `RPC_TIMEOUT_MS`, resultado tipado y manejo de clave inválida). No llames `supabase.rpc` suelto.
 5. **Las fechas usan `src/lib/fechas.ts`** (zona horaria de Argentina).
 6. **No se agregan dependencias de UI** (ni HeroUI ni shadcn): el proyecto tiene sus propias primitivas en `components/ui/`.
 
-**Tablas:** `evento`, `acceso`, `acceso_sede`, `sector`, `fila`, `tramo`, `pendiente`, `registro`, `sede`, `sesion`, `reserva`, `preferencia`.
+**Tablas:** `evento`, `acceso`, `acceso_sede` (`leftover`), `sede_pastor`, `private.pastor_sesion_2fa`, `sector`, `fila`, `tramo`, `pendiente`, `registro`, `sede`, `sesion`, `reserva`, `preferencia` (`leftover`).
 
 ---
 
@@ -91,7 +97,7 @@ docs/superpowers/ specs/ (diseños aprobados) y plans/ (planes de implementació
 - Las migraciones de `supabase/migrations/` son **destructivas desde la primera**: borran el esquema viejo. Nunca las apliques a un proyecto hospedado con datos.
 - `crear_evento` solo la ejecuta el rol de servicio y se corre desde SQL o Studio.
 - Nunca actives el registro de sentencias o parámetros en Postgres (`log_statement='all'`, pgaudit, auto_explain con parámetros): las claves viajan como parámetro de las RPC.
-- No se guardan datos personales; las reservas son por sede, nunca por persona.
+- No se guardan datos personales de asistentes; las reservas son por sede, nunca por persona (el único email almacenado es el del pastor autorizado en `public.sede_pastor` / `auth.users`).
 - `.env.local` tiene credenciales: no lo leas en voz alta, no lo commitees y no lo copies.
 
 ---
@@ -115,13 +121,15 @@ Para evitar sesgo de confirmación, tests flojos o roturas por sobrecontexto, ap
 - **Nivel 2 · Día a día (Programador + 1 Revisor CR/QA en frío):** features normales, cambios en 2–5 archivos, lógica de componentes o dominio. Al terminar, lanzar 1 subagente read-only en contexto limpio y mostrar los hallazgos (`Crítico / Importante`) al usuario para que decida qué corregir.
 - **Nivel 3 · Crítico / Pre-producción (Programador + Code Reviewer + QA en paralelo):** auth/seguridad, migraciones SQL/RLS, refactors grandes o antes de pasar a producción. Lanzar ambos subagentes read-only en paralelo en contexto limpio (uno enfocado en código/seguridad/contratos y otro en tests flojos y casos borde) y esperar el OK del usuario antes de aplicar los fixes.
 
-**Regla:** los revisores nunca editan archivos ni entran en loops automáticos con el programador; siempre reportan primero al usuario.
+**Regla:** los revisores nunca editan archivos ni entran en loops automáticos con el programador; siempre reportan primero al usuario. En Nivel 2 y Nivel 3, **nunca hacer `git push` a `main` ni mergear** sin haber pasado primero por la revisión en contexto limpio y tener la aprobación explícita del usuario (y nunca usar `--no-verify`).
 
 **Documentos vigentes, en orden de lectura:**
 - `docs/superpowers/specs/2026-10-22-usherflow-rediseno-y-reservas-design.md`: diseño base (Etapas 1 y 2).
 - `docs/superpowers/specs/2026-10-22-usherflow-etapa-2-design.md`
 - `docs/superpowers/specs/2026-10-25-usherflow-mapa-preferencias-design.md`
 - `docs/superpowers/specs/2026-10-26-usherflow-supervisor-rutas-design.md`: Supervisor por pasos.
+- `docs/superpowers/specs/2026-11-21-sede-mapa-reservas-design.md`: reservas del pastor desde el mapa.
+- `docs/superpowers/specs/2026-11-25-cuentas-pastores-sede-design.md`: cuentas de pastores con 2FA.
 - Los planes correspondientes, en `docs/superpowers/plans/`.
 - `PLAN.md` es el plan original y quedó **superado**; no lo tomes como referencia.
 
@@ -161,6 +169,7 @@ Las *skills* son carpetas con un `SKILL.md` (instrucciones en Markdown, a veces 
 | `supabase-postgres-best-practices` | **Antes** de escribir o cambiar SQL: tablas, migraciones, funciones, triggers, índices, tests pgTAP. (El último fix, un `UPDATE` sin `WHERE` en un trigger, es justo el tipo de error que esta skill previene.) |
 | `web-design-guidelines` | Revisar la UI contra guías de interfaz y accesibilidad. |
 | `taste-skill`, `awesome-design` | Dirección estética. El proyecto ya tiene su propio estilo visual cálido: no lo rediseñes sin que te lo pidan. |
+| `icm-architect` | Mantener o consultar el System Map en `docs/map/` (`_tools/links.py`, `index.py`, `viz.py`). |
 | `unvime-thesis-assistant` | Solo si te piden documentar algo para la tesis. |
 
 Hay otras skills globales instaladas (Three.js/R3F, HeroUI, shadcn, SIU-Guaraní) que **no aplican** a este proyecto.

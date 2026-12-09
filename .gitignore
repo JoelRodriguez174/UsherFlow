@@ -9,3 +9,5 @@ node_modules
 *.tsbuildinfo
 supabase/.temp
 supabase/.branches
+docs/map/viz.html
+docs/map/graph.jsonl
